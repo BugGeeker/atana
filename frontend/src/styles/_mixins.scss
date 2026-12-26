@@ -1,0 +1,27 @@
+$mobile: 760px;
+$tablet: 1024px;
+$compact: 1180px;
+
+@mixin mobile {
+  @media (width <= $mobile) {
+    @content;
+  }
+}
+
+@mixin up-to($width) {
+  @media (width <= $width) {
+    @content;
+  }
+}
+
+@mixin between($min, $max) {
+  @media (width >= $min) and (width <= $max) {
+    @content;
+  }
+}
+
+@mixin compact {
+  @include between(761px, $compact) {
+    @content;
+  }
+}
