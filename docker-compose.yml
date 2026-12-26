@@ -1,0 +1,67 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: atana-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-atana-root}
+      MYSQL_DATABASE: atana
+      MYSQL_USER: atana
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-atana123}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    container_name: atana-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+  atana:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: atana:latest
+    container_name: atana
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      ATANA_ADDR: ":8888"
+      ATANA_MYSQL_DSN: "atana:${MYSQL_PASSWORD:-atana123}@tcp(mysql:3306)/atana?charset=utf8mb4&parseTime=True&loc=Local"
+      ATANA_REDIS_ADDR: "redis:6379"
+      ATANA_REDIS_PASSWORD: ""
+      ATANA_JWT_SECRET: ${ATANA_JWT_SECRET:-change-me-in-production}
+      ATANA_DATA_DIR: "/app/data"
+      ATANA_STATIC_DIR: "/app/dist"
+      ATANA_SCRAPERS_DIR: "/app/scrapers"
+      TZ: Asia/Shanghai
+    ports:
+      - "${ATANA_PORT:-8888}:8888"
+    volumes:
+      - ./data:/app/data
+      - ./scrapers:/app/scrapers
+
+volumes:
+  mysql-data:
+  redis-data:

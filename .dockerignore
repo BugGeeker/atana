@@ -1,0 +1,12 @@
+.git
+.env
+release
+data
+scrapers
+frontend/node_modules
+frontend/dist
+backend/data
+backend/dist
+backend/atana.exe
+backend/*.log
+*.md

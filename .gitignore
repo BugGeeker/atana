@@ -1,0 +1,10 @@
+.env
+release/
+data/
+scrapers/
+frontend/node_modules/
+frontend/dist/
+backend/dist/
+backend/atana.exe
+backend/data/
+*.log
