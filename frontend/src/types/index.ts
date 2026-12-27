@@ -43,6 +43,17 @@ export interface Subtitle {
   created_at: string
 }
 
+export interface ScrapeCandidate {
+  id: string
+  title: string
+  original_title?: string
+  year?: string
+  overview?: string
+  cover?: string
+  rating?: number
+  source_url?: string
+}
+
 export interface Movie {
   id: number
   library_id: number

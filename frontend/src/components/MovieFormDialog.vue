@@ -13,8 +13,8 @@
             <input v-model="form.original_title" class="input" placeholder="原名 / 外文名" />
           </label>
           <label class="field">
-            <span>影片代码</span>
-            <input v-model="form.code" class="input" placeholder="如 ATN-001" />
+            <span>番号（仅 JAV 影片）</span>
+            <input v-model="form.code" class="input" placeholder="如 SSIS-123，普通影视留空" />
           </label>
           <label class="field">
             <span>所属媒体库 *</span>

@@ -41,7 +41,7 @@
             <input
               v-model="query"
               class="input"
-              :placeholder="movie?.code || movie?.original_title || movie?.title || '片名 / 影片代码'"
+              :placeholder="movie?.code || movie?.original_title || movie?.title || '片名 / 番号'"
               :disabled="searching"
               @keydown.enter="search"
             />

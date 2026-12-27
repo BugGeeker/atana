@@ -66,7 +66,6 @@
           :key="movie.id"
           :movie="movie"
           :admin="auth.isAdmin"
-          @open="openDetail"
           @edit="openEdit"
           @play="openPlayer"
         />
@@ -79,15 +78,6 @@
       </div>
     </template>
 
-    <MovieDetailDialog
-      :open="Boolean(detailMovie)"
-      :movie="detailMovie"
-      @close="detailMovie = null"
-      @edit="openEdit"
-      @play="openPlayer"
-      @updated="onDetailUpdated"
-      @deleted="onDeleted"
-    />
     <MovieFormDialog
       :open="formOpen"
       :movie="editingMovie"
@@ -110,10 +100,9 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import MovieCard from '../components/MovieCard.vue'
-import MovieDetailDialog from '../components/MovieDetailDialog.vue'
 import MovieFormDialog from '../components/MovieFormDialog.vue'
 import PlayerDialog from '../components/PlayerDialog.vue'
-import { categoriesApi, librariesApi, moviesApi, systemApi } from '../services/api'
+import { categoriesApi, librariesApi, systemApi } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
 import type { Category, Health, Library, Movie, Stats } from '../types'
@@ -124,7 +113,6 @@ const stats = ref<Stats | null>(null)
 const health = ref<Health | null>(null)
 const loading = ref(true)
 const error = ref('')
-const detailMovie = ref<Movie | null>(null)
 const playerMovie = ref<Movie | null>(null)
 const playerMode = ref<'direct' | 'transcode'>('direct')
 const formOpen = ref(false)
@@ -168,19 +156,9 @@ async function load() {
   }
 }
 
-async function openDetail(movie: Movie) {
-  detailMovie.value = movie
-  try {
-    detailMovie.value = await moviesApi.get(movie.id)
-  } catch (err) {
-    ui.pushToast((err as Error).message)
-  }
-}
-
 function openEdit(movie: Movie) {
   editingMovie.value = movie
   formOpen.value = true
-  detailMovie.value = null
 }
 
 function openPlayer(movie: Movie, mode: 'direct' | 'transcode' = 'direct') {
@@ -188,20 +166,9 @@ function openPlayer(movie: Movie, mode: 'direct' | 'transcode' = 'direct') {
   playerMovie.value = { ...movie }
 }
 
-function onDetailUpdated(movie: Movie) {
-  detailMovie.value = movie
-  void load()
-}
-
-function onDeleted() {
-  detailMovie.value = null
-  void load()
-}
-
 function onSaved(movie: Movie) {
   formOpen.value = false
   editingMovie.value = null
-  detailMovie.value = null
   ui.pushToast(`已保存「${movie.title}」`)
   void load()
 }

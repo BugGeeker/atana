@@ -141,7 +141,7 @@ export const scrapeFields: Record<string, FieldDef[]> = {
   tmdb: [
     { key: 'api_key', label: 'API Key', target: 'apiKey', secret: true },
     { key: 'access_token', label: 'Access Token（可选，优先于 API Key）', secret: true },
-    { key: 'base_url', label: '接口地址', target: 'baseUrl', placeholder: 'https://api.themoviedb.org/3' },
+    { key: 'base_url', label: '接口地址', target: 'baseUrl', placeholder: 'https://api.tmdb.org/3' },
     { key: 'language', label: '语言', placeholder: 'zh-CN' },
   ],
   tvdb: [

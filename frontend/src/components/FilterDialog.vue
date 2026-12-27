@@ -51,7 +51,7 @@
             <option value="date">上映日期</option>
             <option value="score">评分</option>
             <option value="title">片名</option>
-            <option value="code">影片代码</option>
+            <option value="code">番号</option>
             <option value="updated">更新时间</option>
           </select>
         </label>

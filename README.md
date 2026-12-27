@@ -5,8 +5,8 @@ Atana 是一个自托管的影片媒体库管理系统，提供影片扫描导�
 ## 功能特性
 
 - **存储位置**：本地存储、SMB / NAS、OpenList、Alist、阿里云盘、115 网盘、光鸭云盘，支持连通性测试与目录浏览。
-- **媒体库与影片管理**：多媒体库、目录扫描导入、影片代码识别、完整元数据字段（片名、原始片名、代码、封面、背景图、LOGO、简介、评分、上映日期、国家、类型、分级、演员、刮削来源等）。
-- **元数据刮削**：TheMovieDB、TheTvDB、自定义 Stash CommunityScrapers YAML 刮削源，支持在线刮削并写回影片。
+- **媒体库与影片管理**：多媒体库、目录扫描导入（支持常见视频格式及 `.strm` 文件）、JAV 番号识别、完整元数据字段（片名、原始片名、番号、封面、背景图、LOGO、简介、评分、上映日期、国家、类型、分级、演员、刮削来源等）。`code` 字段仅用于 JAV 影片的番号（如 `SSIS-123`、`FC2-PPV-1234567`），普通电影与电视剧不生成、不需要填写。
+- **元数据刮削**：TheMovieDB、TheTvDB、自定义 Stash CommunityScrapers YAML 刮削源，支持在线刮削并写回影片；新入库影片会从文件名解析片名与年份并自动异步刮削，仅在标题与年份可靠匹配时应用结果，不默认采用搜索结果第一条。
 - **字幕下载与显示**：Thunder（迅雷字幕）、Subtitle Cat、自定义字幕源，支持在线搜索、下载、SRT 自动转 VTT，并在播放器中加载字幕。
 - **视频播放**：原视频 Range 流式播放（支持拖动进度条）、ffmpeg 转码播放（碎片化 MP4 流）、字幕轨道显示。
 - **翻译**：支持翻译片名、简介与分类名，内置 Google、微软、百度、有道以及兼容 OpenAI 协议的 AI 翻译。
@@ -128,7 +128,7 @@ npm run build
 
 ### 存储位置
 
-在“存储位置”页面添加并启用存储后，可在“媒体库”中绑定，扫描时递归识别视频文件并提取影片代码。各类型主要配置项：
+在“存储位置”页面添加并启用存储后，可在“媒体库”中绑定，扫描时递归识别视频文件并提取片名、年份；仅当文件名符合 JAV 番号格式（如 `SSIS-123`、`FC2-PPV-1234567`、`259LUXU-1234`）时才写入 `code`（番号），普通电影与电视剧的 `code` 保持为空。各类型主要配置项：
 
 | 类型 | `type` | 主要配置项（`config`） |
 | --- | --- | --- |
@@ -140,13 +140,22 @@ npm run build
 | 115 网盘 | `115` | `cookie`、`cid`、`base_url` |
 | 光鸭云盘 | `guangya` | `base_url`、`token`、`root_id` |
 
+媒体库扫描支持常见视频格式（`mp4`、`mkv`、`avi`、`mov`、`ts`、`m2ts`、`wmv`、`flv`、`rmvb`、`webm`、`m4v`、`mpg`）以及 `.strm` 文件。`.strm` 文件中首个非空行作为媒体目标，支持：
+
+- `http://` 或 `https://` 媒体地址（播放时由后端代理转发并支持 Range 拖动，转码时交给 ffmpeg 读取）
+- 本机可访问的绝对路径（如 `D:\media\movie.mp4`、`/mnt/media/movie.mp4`）
+- 相对 `.strm` 所在目录的存储内路径（如 `./movie.mp4`、`../movie.mp4`）
+- 以 `/` 开头的存储根目录路径
+
 ### 元数据刮削
 
 | 类型 | `type` | 配置项 |
 | --- | --- | --- |
-| TheMovieDB | `tmdb` | `api_key`、`access_token`（可选）、`base_url`、`language` |
+| TheMovieDB | `tmdb` | `api_key`、`access_token`（可选）、`base_url`（默认 `https://api.tmdb.org/3`）、`language` |
 | TheTvDB | `tvdb` | `api_key`、`base_url`、`language` |
 | Stash CommunityScrapers | `stash` | `scraper_dir`、`scraper`（YAML 中的 `name`，留空取第一个）、`base_url`、`yaml`（内联 YAML） |
+
+> TheMovieDB 默认接口地址为 `https://api.tmdb.org/3`。`api.themoviedb.org` 在部分网络下会被 DNS 污染导致 TLS 握手失败（`EOF`），若旧配置仍使用该地址，请求失败时会自动回退到 `https://api.tmdb.org/3`，也可在刮削源中手动修改 `base_url`。
 
 Stash 刮削器支持 `sceneByName` / `sceneByFragment` / `sceneByURL` 中的 `scrapeXPath` 动作，`query` 中可使用 `{filename}`、`{title}`、`{code}`、`{url}` 占位符；支持 `xPathScrapers.<name>.scene` 下的 `Title`、`Details`、`Date`、`Image`、`Backdrop`、`Logo`、`Rating`、`Country`、`URL`、`Tags.Name`、`Performers.Name` / `Performers.Image`、`Director.Name` 字段。示例：
 
@@ -171,7 +180,9 @@ xPathScrapers:
         Name: //ul[@class="cast"]/li
 ```
 
-刮削得到的标签会优先匹配已有分类的原始名或显示名，避免产生重复分类。
+刮削采用“先搜索、后应用”的流程：在影片详情中点击“刮削”后先搜索，界面会展示候选结果（封面、标题、原名、年份、评分、简介），由用户选择合适的条目后再抓取完整详情并应用。TheMovieDB、TheTvDB 支持多结果选择，Stash YAML 刮削器按配置返回匹配项。刮削得到的标签会优先匹配已有分类的原始名或显示名，避免产生重复分类。
+
+扫描媒体库导入新影片时，会自动从文件名解析片名、年份（同时清理 `1080p`、`2160p`、`BluRay`、`x264` 等发布标记），并异步使用默认/媒体库刮削源刮削。自动刮削会按规范化后的标题（含原始标题）完全一致且年份不冲突来挑选候选，例如 `飞驰人生 (2019)` 只会匹配 2019 年的《飞驰人生》，不会误用《飞驰人生3》的结果；找不到可靠匹配时保持未刮削状态，可在详情中手动搜索选择。
 
 ### 字幕源
 

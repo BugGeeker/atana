@@ -71,7 +71,6 @@
           :key="movie.id"
           :movie="movie"
           :admin="auth.isAdmin"
-          @open="openDetail"
           @edit="openEdit"
           @play="openPlayer"
         />
@@ -123,16 +122,6 @@
       @apply="applyFilters"
     />
 
-    <MovieDetailDialog
-      :open="Boolean(detailMovie)"
-      :movie="detailMovie"
-      @close="detailMovie = null"
-      @edit="openEdit"
-      @play="openPlayer"
-      @updated="onDetailUpdated"
-      @deleted="onDeleted"
-    />
-
     <MovieFormDialog
       :open="formOpen"
       :movie="editingMovie"
@@ -157,7 +146,6 @@ import { useRoute } from 'vue-router'
 import FilterDialog from '../components/FilterDialog.vue'
 import Icon from '../components/Icon.vue'
 import MovieCard from '../components/MovieCard.vue'
-import MovieDetailDialog from '../components/MovieDetailDialog.vue'
 import MovieFormDialog from '../components/MovieFormDialog.vue'
 import PlayerDialog from '../components/PlayerDialog.vue'
 import { actorsApi, categoriesApi, librariesApi, moviesApi } from '../services/api'
@@ -179,7 +167,6 @@ const libraries = ref<Library[]>([])
 const categories = ref<Category[]>([])
 const actors = ref<Actor[]>([])
 const filterOpen = ref(false)
-const detailMovie = ref<Movie | null>(null)
 const formOpen = ref(false)
 const editingMovie = ref<Movie | null>(null)
 const playerMovie = ref<Movie | null>(null)
@@ -343,16 +330,6 @@ function goPage(target: number) {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-async function openDetail(movie: Movie) {
-  detailMovie.value = movie
-  try {
-    const full = await moviesApi.get(movie.id)
-    if (detailMovie.value?.id === movie.id) detailMovie.value = full
-  } catch (err) {
-    ui.pushToast((err as Error).message)
-  }
-}
-
 function openCreate() {
   editingMovie.value = null
   formOpen.value = true
@@ -361,7 +338,6 @@ function openCreate() {
 function openEdit(movie: Movie) {
   editingMovie.value = movie
   formOpen.value = true
-  detailMovie.value = null
 }
 
 function closeForm() {
@@ -369,25 +345,11 @@ function closeForm() {
   editingMovie.value = null
 }
 
-async function onSaved(movie: Movie) {
+async function onSaved() {
   const wasEditing = Boolean(editingMovie.value)
   closeForm()
   ui.pushToast(wasEditing ? '影片已更新' : '影片已创建')
   await loadOptions()
-  await load()
-  if (movie) void openDetail(movie)
-}
-
-function onDetailUpdated(movie: Movie) {
-  detailMovie.value = movie
-  const index = items.value.findIndex((item) => item.id === movie.id)
-  if (index >= 0) items.value[index] = movie
-}
-
-async function onDeleted(id: number) {
-  detailMovie.value = null
-  items.value = items.value.filter((item) => item.id !== id)
-  total.value = Math.max(0, total.value - 1)
   await load()
 }
 

@@ -46,17 +46,17 @@ func (q *stashQueryList) UnmarshalYAML(value *yaml.Node) error {
 }
 
 type stashAction struct {
-	Action  string          `yaml:"action"`
-	Scraper string          `yaml:"scraper"`
-	Query   stashQueryList  `yaml:"query"`
+	Action  string         `yaml:"action"`
+	Scraper string         `yaml:"scraper"`
+	Query   stashQueryList `yaml:"query"`
 }
 
 type stashFile struct {
-	Name            string                 `yaml:"name"`
-	SceneByName     []stashAction          `yaml:"sceneByName"`
-	SceneByFragment []stashAction          `yaml:"sceneByFragment"`
-	SceneByURL      []stashAction          `yaml:"sceneByURL"`
-	XPathScrapers   map[string]stashDef    `yaml:"xPathScrapers"`
+	Name            string              `yaml:"name"`
+	SceneByName     []stashAction       `yaml:"sceneByName"`
+	SceneByFragment []stashAction       `yaml:"sceneByFragment"`
+	SceneByURL      []stashAction       `yaml:"sceneByURL"`
+	XPathScrapers   map[string]stashDef `yaml:"xPathScrapers"`
 }
 
 type stashDef struct {
@@ -122,6 +122,31 @@ func (s *stashScraper) load() (*stashFile, error) {
 func (s *stashScraper) Test(ctx context.Context) error {
 	_, err := s.load()
 	return err
+}
+
+func (s *stashScraper) Search(ctx context.Context, q ScrapeQuery) ([]ScrapeCandidate, error) {
+	result, err := s.Scrape(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	year := ""
+	if len(result.ReleaseDate) >= 4 {
+		year = result.ReleaseDate[:4]
+	}
+	return []ScrapeCandidate{{
+		ID:            "stash",
+		Title:         result.Title,
+		OriginalTitle: result.OriginalTitle,
+		Year:          year,
+		Overview:      result.Overview,
+		Cover:         result.Cover,
+		Rating:        result.Rating,
+		SourceURL:     result.SourceURL,
+	}}, nil
+}
+
+func (s *stashScraper) Fetch(ctx context.Context, q ScrapeQuery, _ string) (*ScrapeResult, error) {
+	return s.Scrape(ctx, q)
 }
 
 func (s *stashScraper) Scrape(ctx context.Context, q ScrapeQuery) (*ScrapeResult, error) {
@@ -195,11 +220,11 @@ func (s *stashScraper) Scrape(ctx context.Context, q ScrapeQuery) (*ScrapeResult
 	base, _ := url.Parse(queryURL)
 	scene := def.Scene
 	result := &ScrapeResult{
-		Title:     stashString(doc, scene["Title"], base),
-		Overview:  stashString(doc, scene["Details"], base),
+		Title:       stashString(doc, scene["Title"], base),
+		Overview:    stashString(doc, scene["Details"], base),
 		ReleaseDate: stashString(doc, scene["Date"], base),
-		Cover:     stashString(doc, scene["Image"], base),
-		SourceID:  "stash:" + file.Name,
+		Cover:       stashString(doc, scene["Image"], base),
+		SourceID:    "stash:" + file.Name,
 	}
 	if backdrop := stashString(doc, scene["Backdrop"], base); backdrop != "" {
 		result.Backdrop = backdrop

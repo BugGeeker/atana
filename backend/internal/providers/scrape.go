@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 type ScrapeQuery struct {
 	Code      string
 	Title     string
+	Year      string
 	SourceURL string
 }
 
@@ -30,24 +32,38 @@ type ScrapedActor struct {
 }
 
 type ScrapeResult struct {
-	Title           string         `json:"title"`
-	OriginalTitle   string         `json:"original_title"`
-	Cover           string         `json:"cover"`
-	Backdrop        string         `json:"backdrop"`
-	Logo            string         `json:"logo"`
-	Overview        string         `json:"overview"`
-	Rating          float64        `json:"rating"`
-	ReleaseDate     string         `json:"release_date"`
-	Country         string         `json:"country"`
-	Certification   string         `json:"certification"`
-	Genres          []string       `json:"genres"`
-	Actors          []ScrapedActor `json:"actors"`
-	SourceURL       string         `json:"source_url"`
-	SourceID        string         `json:"source_id"`
+	Title         string         `json:"title"`
+	OriginalTitle string         `json:"original_title"`
+	Cover         string         `json:"cover"`
+	Backdrop      string         `json:"backdrop"`
+	Logo          string         `json:"logo"`
+	Overview      string         `json:"overview"`
+	Rating        float64        `json:"rating"`
+	ReleaseDate   string         `json:"release_date"`
+	Country       string         `json:"country"`
+	Certification string         `json:"certification"`
+	Genres        []string       `json:"genres"`
+	Actors        []ScrapedActor `json:"actors"`
+	SourceURL     string         `json:"source_url"`
+	SourceID      string         `json:"source_id"`
+}
+
+// ScrapeCandidate 描述刮削源返回的一条搜索结果，用户确认后按 ID 获取完整详情。
+type ScrapeCandidate struct {
+	ID            string  `json:"id"`
+	Title         string  `json:"title"`
+	OriginalTitle string  `json:"original_title,omitempty"`
+	Year          string  `json:"year,omitempty"`
+	Overview      string  `json:"overview,omitempty"`
+	Cover         string  `json:"cover,omitempty"`
+	Rating        float64 `json:"rating,omitempty"`
+	SourceURL     string  `json:"source_url,omitempty"`
 }
 
 type Scraper interface {
 	Test(ctx context.Context) error
+	Search(ctx context.Context, q ScrapeQuery) ([]ScrapeCandidate, error)
+	Fetch(ctx context.Context, q ScrapeQuery, candidateID string) (*ScrapeResult, error)
 	Scrape(ctx context.Context, q ScrapeQuery) (*ScrapeResult, error)
 }
 
@@ -86,6 +102,14 @@ func httpJSON(ctx context.Context, method, endpoint string, headers map[string]s
 	client := &http.Client{Timeout: 25 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
+		// 避免 URL 中的 api_key 等查询参数随网络错误一起暴露到界面或日志里。
+		var urlErr *url.Error
+		if errors.As(err, &urlErr) {
+			if parsed, parseErr := url.Parse(urlErr.URL); parseErr == nil {
+				parsed.RawQuery = ""
+				urlErr.URL = parsed.String()
+			}
+		}
 		return err
 	}
 	defer resp.Body.Close()
@@ -101,8 +125,11 @@ func httpJSON(ctx context.Context, method, endpoint string, headers map[string]s
 
 // ---------- TheMovieDB ----------
 
+const defaultTMDBBaseURL = "https://api.tmdb.org/3"
+
 type tmdbScraper struct {
 	baseURL     string
+	fallbackURL string
 	apiKey      string
 	accessToken string
 	language    string
@@ -112,7 +139,7 @@ type tmdbScraper struct {
 func newTMDBScraper(src model.ScrapeSource) *tmdbScraper {
 	base := strings.TrimRight(src.BaseURL, "/")
 	if base == "" {
-		base = "https://api.themoviedb.org/3"
+		base = defaultTMDBBaseURL
 	}
 	lang := src.Config["language"]
 	if lang == "" {
@@ -124,11 +151,24 @@ func newTMDBScraper(src model.ScrapeSource) *tmdbScraper {
 	}
 	return &tmdbScraper{
 		baseURL:     base,
+		fallbackURL: tmdbAlternateBase(base),
 		apiKey:      src.APIKey,
 		accessToken: src.Config["access_token"],
 		language:    lang,
 		imageBase:   strings.TrimRight(imageBase, "/") + "/",
 	}
+}
+
+// tmdbAlternateBase 在旧默认地址 api.themoviedb.org 无法连接时提供备用地址。
+// 该域名在部分网络环境下会被 DNS 污染，导致 TLS 握手失败（EOF）。
+func tmdbAlternateBase(base string) string {
+	parsed, err := url.Parse(base)
+	if err != nil || parsed.Hostname() != "api.themoviedb.org" {
+		return ""
+	}
+	parsed.Scheme = "https"
+	parsed.Host = "api.tmdb.org"
+	return strings.TrimRight(parsed.String(), "/")
 }
 
 func (t *tmdbScraper) get(ctx context.Context, endpoint string, query url.Values, out any) error {
@@ -145,7 +185,17 @@ func (t *tmdbScraper) get(ctx context.Context, endpoint string, query url.Values
 	} else {
 		query.Set("api_key", t.apiKey)
 	}
-	return httpJSON(ctx, http.MethodGet, t.baseURL+endpoint+"?"+query.Encode(), headers, nil, out)
+	err := httpJSON(ctx, http.MethodGet, t.baseURL+endpoint+"?"+query.Encode(), headers, nil, out)
+	if err == nil {
+		return nil
+	}
+	if t.fallbackURL != "" {
+		if retryErr := httpJSON(ctx, http.MethodGet, t.fallbackURL+endpoint+"?"+query.Encode(), headers, nil, out); retryErr != nil {
+			return fmt.Errorf("%w；备用地址重试失败: %v", err, retryErr)
+		}
+		return nil
+	}
+	return err
 }
 
 func (t *tmdbScraper) Test(ctx context.Context) error {
@@ -156,14 +206,14 @@ func (t *tmdbScraper) Test(ctx context.Context) error {
 }
 
 type tmdbMovieDetail struct {
-	ID                  int     `json:"id"`
-	Title               string  `json:"title"`
-	OriginalTitle       string  `json:"original_title"`
-	Overview            string  `json:"overview"`
-	PosterPath          string  `json:"poster_path"`
-	BackdropPath        string  `json:"backdrop_path"`
-	VoteAverage         float64 `json:"vote_average"`
-	ReleaseDate         string  `json:"release_date"`
+	ID                  int      `json:"id"`
+	Title               string   `json:"title"`
+	OriginalTitle       string   `json:"original_title"`
+	Overview            string   `json:"overview"`
+	PosterPath          string   `json:"poster_path"`
+	BackdropPath        string   `json:"backdrop_path"`
+	VoteAverage         float64  `json:"vote_average"`
+	ReleaseDate         string   `json:"release_date"`
 	OriginCountry       []string `json:"origin_country"`
 	ProductionCountries []struct {
 		Name string `json:"name"`
@@ -199,44 +249,101 @@ type tmdbMovieDetail struct {
 	} `json:"images"`
 }
 
-func (t *tmdbScraper) Scrape(ctx context.Context, q ScrapeQuery) (*ScrapeResult, error) {
-	query := strings.TrimSpace(q.Title)
-	if query == "" {
-		query = strings.TrimSpace(q.Code)
+func (t *tmdbScraper) Search(ctx context.Context, q ScrapeQuery) ([]ScrapeCandidate, error) {
+	primary := strings.TrimSpace(q.Title)
+	if primary == "" {
+		primary = strings.TrimSpace(q.Code)
 	}
-	if query == "" {
+	if primary == "" {
 		return nil, errors.New("缺少片名或影片代码")
 	}
-	candidates := []string{query}
-	// 片名与代码并存时，先按片名搜索，再回退到代码搜索。
-	if q.Title != "" && q.Code != "" && !strings.EqualFold(q.Title, q.Code) {
-		candidates = append(candidates, q.Code)
+	keywords := []string{primary}
+	// 片名与代码并存时，先按片名搜索，没有结果再回退到代码搜索。
+	if code := strings.TrimSpace(q.Code); code != "" && !strings.EqualFold(code, primary) {
+		keywords = append(keywords, code)
 	}
-	var chosen struct {
-		ID int `json:"id"`
-	}
-	for _, candidate := range candidates {
-		var search struct {
-			Results []struct {
-				ID int `json:"id"`
-			} `json:"results"`
-		}
-		err := t.get(ctx, "/search/movie", url.Values{"query": {candidate}, "include_adult": {"true"}}, &search)
+	for _, keyword := range keywords {
+		items, err := t.searchKeyword(ctx, keyword)
 		if err != nil {
 			return nil, err
 		}
-		if len(search.Results) > 0 {
-			chosen.ID = search.Results[0].ID
-			break
+		if len(items) > 0 {
+			return items, nil
 		}
 	}
-	if chosen.ID == 0 {
-		return nil, fmt.Errorf("在 TheMovieDB 中未找到 %q 的匹配影片", query)
+	return []ScrapeCandidate{}, nil
+}
+
+func (t *tmdbScraper) searchKeyword(ctx context.Context, keyword string) ([]ScrapeCandidate, error) {
+	var search struct {
+		Results []struct {
+			ID            int     `json:"id"`
+			Title         string  `json:"title"`
+			OriginalTitle string  `json:"original_title"`
+			Overview      string  `json:"overview"`
+			PosterPath    string  `json:"poster_path"`
+			VoteAverage   float64 `json:"vote_average"`
+			ReleaseDate   string  `json:"release_date"`
+		} `json:"results"`
 	}
+	if err := t.get(ctx, "/search/movie", url.Values{"query": {keyword}, "include_adult": {"true"}}, &search); err != nil {
+		return nil, err
+	}
+	items := make([]ScrapeCandidate, 0, len(search.Results))
+	for _, item := range search.Results {
+		if item.ID == 0 {
+			continue
+		}
+		year := ""
+		if len(item.ReleaseDate) >= 4 {
+			year = item.ReleaseDate[:4]
+		}
+		cover := ""
+		if item.PosterPath != "" {
+			cover = t.imageBase + "w342" + item.PosterPath
+		}
+		items = append(items, ScrapeCandidate{
+			ID:            strconv.Itoa(item.ID),
+			Title:         item.Title,
+			OriginalTitle: item.OriginalTitle,
+			Year:          year,
+			Overview:      item.Overview,
+			Cover:         cover,
+			Rating:        item.VoteAverage,
+			SourceURL:     fmt.Sprintf("https://www.themoviedb.org/movie/%d", item.ID),
+		})
+	}
+	return items, nil
+}
+
+func (t *tmdbScraper) Fetch(ctx context.Context, _ ScrapeQuery, candidateID string) (*ScrapeResult, error) {
+	id, err := strconv.Atoi(strings.TrimSpace(candidateID))
+	if err != nil || id <= 0 {
+		return nil, errors.New("无效的 TMDB 影片 ID")
+	}
+	return t.fetchDetail(ctx, id)
+}
+
+func (t *tmdbScraper) Scrape(ctx context.Context, q ScrapeQuery) (*ScrapeResult, error) {
+	items, err := t.Search(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	picked := PickBestCandidate(items, q.Title, q.Year)
+	if picked == nil {
+		query := strings.TrimSpace(q.Title)
+		if query == "" {
+			query = strings.TrimSpace(q.Code)
+		}
+		return nil, fmt.Errorf("在 TheMovieDB 中未找到与 %q 匹配的影片", query)
+	}
+	return t.Fetch(ctx, q, picked.ID)
+}
+
+func (t *tmdbScraper) fetchDetail(ctx context.Context, movieID int) (*ScrapeResult, error) {
 	var detail tmdbMovieDetail
 	appendParts := []string{"credits", "release_dates", "images"}
-	err := t.get(ctx, fmt.Sprintf("/movie/%d", chosen.ID), url.Values{"append_to_response": {strings.Join(appendParts, ",")}}, &detail)
-	if err != nil {
+	if err := t.get(ctx, fmt.Sprintf("/movie/%d", movieID), url.Values{"append_to_response": {strings.Join(appendParts, ",")}}, &detail); err != nil {
 		return nil, err
 	}
 	result := &ScrapeResult{
@@ -363,7 +470,27 @@ func (t *tvdbScraper) Test(ctx context.Context) error {
 	return err
 }
 
-func (t *tvdbScraper) Scrape(ctx context.Context, q ScrapeQuery) (*ScrapeResult, error) {
+type tvdbSearchItem struct {
+	TVDBID    string `json:"tvdb_id"`
+	ObjectID  string `json:"objectID"`
+	Name      string `json:"name"`
+	Year      any    `json:"year"`
+	Image     string `json:"image"`
+	ImageURL  string `json:"image_url"`
+	Overview  string `json:"overview"`
+	Overviews struct {
+		Text string `json:"text"`
+	} `json:"overviews"`
+}
+
+func (item tvdbSearchItem) seriesID() string {
+	if item.TVDBID != "" {
+		return item.TVDBID
+	}
+	return strings.TrimPrefix(item.ObjectID, "series-")
+}
+
+func (t *tvdbScraper) Search(ctx context.Context, q ScrapeQuery) ([]ScrapeCandidate, error) {
 	query := strings.TrimSpace(q.Title)
 	if query == "" {
 		query = strings.TrimSpace(q.Code)
@@ -377,29 +504,55 @@ func (t *tvdbScraper) Scrape(ctx context.Context, q ScrapeQuery) (*ScrapeResult,
 	}
 	headers := map[string]string{"Authorization": "Bearer " + token, "Accept": "application/json"}
 	var search struct {
-		Data []struct {
-			TVDBID    string `json:"tvdb_id"`
-			ObjectID  string `json:"objectID"`
-			Name      string `json:"name"`
-			Overviews struct {
-				Text string `json:"text"`
-			} `json:"overviews"`
-		} `json:"data"`
+		Data []tvdbSearchItem `json:"data"`
 	}
 	endpoint := t.baseURL + "/search?query=" + url.QueryEscape(query) + "&type=series"
 	if err := httpJSON(ctx, http.MethodGet, endpoint, headers, nil, &search); err != nil {
 		return nil, err
 	}
-	if len(search.Data) == 0 {
-		return nil, fmt.Errorf("在 TheTvDB 中未找到 %q 的匹配剧集", query)
+	items := make([]ScrapeCandidate, 0, len(search.Data))
+	for _, entry := range search.Data {
+		seriesID := entry.seriesID()
+		if seriesID == "" {
+			continue
+		}
+		overview := strings.TrimSpace(entry.Overview)
+		if overview == "" {
+			overview = strings.TrimSpace(entry.Overviews.Text)
+		}
+		cover := entry.ImageURL
+		if cover == "" {
+			cover = entry.Image
+		}
+		year := ""
+		switch v := entry.Year.(type) {
+		case string:
+			year = strings.TrimSpace(v)
+		case float64:
+			year = strconv.FormatInt(int64(v), 10)
+		}
+		items = append(items, ScrapeCandidate{
+			ID:        seriesID,
+			Title:     entry.Name,
+			Year:      year,
+			Overview:  overview,
+			Cover:     cover,
+			SourceURL: "https://thetvdb.com/?tab=series&id=" + seriesID,
+		})
 	}
-	seriesID := search.Data[0].TVDBID
+	return items, nil
+}
+
+func (t *tvdbScraper) Fetch(ctx context.Context, _ ScrapeQuery, candidateID string) (*ScrapeResult, error) {
+	seriesID := strings.TrimSpace(candidateID)
 	if seriesID == "" {
-		seriesID = strings.TrimPrefix(search.Data[0].ObjectID, "series-")
+		return nil, errors.New("无效的 TheTvDB 剧集 ID")
 	}
-	if seriesID == "" {
-		return nil, errors.New("TheTvDB 未返回剧集 ID")
+	token, err := t.login(ctx)
+	if err != nil {
+		return nil, err
 	}
+	headers := map[string]string{"Authorization": "Bearer " + token, "Accept": "application/json"}
 	var detail struct {
 		Data struct {
 			Name            string  `json:"name"`
@@ -452,9 +605,6 @@ func (t *tvdbScraper) Scrape(ctx context.Context, q ScrapeQuery) (*ScrapeResult,
 			}
 		}
 	}
-	if result.Overview == "" {
-		result.Overview = search.Data[0].Overviews.Text
-	}
 	for _, genre := range info.Genres {
 		if genre.Name != "" {
 			result.Genres = append(result.Genres, genre.Name)
@@ -483,4 +633,20 @@ func (t *tvdbScraper) Scrape(ctx context.Context, q ScrapeQuery) (*ScrapeResult,
 		})
 	}
 	return result, nil
+}
+
+func (t *tvdbScraper) Scrape(ctx context.Context, q ScrapeQuery) (*ScrapeResult, error) {
+	items, err := t.Search(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	picked := PickBestCandidate(items, q.Title, q.Year)
+	if picked == nil {
+		query := strings.TrimSpace(q.Title)
+		if query == "" {
+			query = strings.TrimSpace(q.Code)
+		}
+		return nil, fmt.Errorf("在 TheTvDB 中未找到与 %q 匹配的剧集", query)
+	}
+	return t.Fetch(ctx, q, picked.ID)
 }

@@ -1,5 +1,5 @@
 <template>
-  <header class="header">
+  <header class="header" :class="{ 'on-detail': showBack, 'is-scrolled': scrolled }">
     <button
       class="menu-btn"
       type="button"
@@ -19,38 +19,89 @@
       </RouterLink>
     </h1>
 
-    <div class="search-wrap">
-      <Icon class="search-icon" name="search" :size="16" />
-      <input
-        ref="searchInput"
-        v-model="search"
-        class="search"
-        type="search"
-        placeholder="搜索片名、原始片名或影片代码…"
-        aria-label="搜索影片"
-        @keydown.enter="goSearch"
-      />
-      <kbd class="kbd" title="按 / 快速聚焦搜索">/</kbd>
+    <button
+      v-if="showBack"
+      type="button"
+      class="header-back"
+      title="返回"
+      aria-label="返回"
+      @click="goBack"
+    >
+      <Icon name="chevronLeft" :size="16" />
+      <span>返回</span>
+    </button>
+
+    <div class="header-right">
+      <div ref="searchWrap" class="search-wrap" :class="{ open: searchOpen }">
+        <button
+          v-if="!searchOpen"
+          type="button"
+          class="icon-btn"
+          aria-label="搜索影片"
+          title="搜索影片（/ 或 Ctrl+K）"
+          @click="openSearch"
+        >
+          <Icon name="search" :size="17" />
+        </button>
+        <div v-else class="search-box">
+          <Icon class="search-icon" name="search" :size="16" />
+          <input
+            ref="searchInput"
+            v-model="search"
+            class="search"
+            type="search"
+            placeholder="搜索片名、原始片名或番号…"
+            aria-label="搜索影片"
+            @keydown.enter="goSearch"
+            @keydown.esc="onSearchEsc"
+            @blur="onSearchBlur"
+          />
+          <kbd class="kbd" title="按 / 或 Ctrl+K 聚焦搜索">/</kbd>
+        </div>
+      </div>
+
+      <div ref="userWrap" class="user-wrap">
+        <button
+          type="button"
+          class="icon-btn"
+          :class="{ on: userMenuOpen }"
+          aria-label="用户菜单"
+          aria-haspopup="menu"
+          :aria-expanded="userMenuOpen"
+          title="账户"
+          @click="toggleUserMenu"
+        >
+          <Icon name="user" :size="17" />
+        </button>
+        <div v-if="userMenuOpen" class="user-menu" role="menu" @click.stop>
+          <div class="user-meta">
+            <span class="avatar" aria-hidden="true">{{ initial }}</span>
+            <div class="user-meta-text">
+              <b>{{ auth.user?.display_name || auth.user?.username }}</b>
+              <small>{{ auth.isAdmin ? '管理员' : '普通用户' }} · {{ auth.user?.username }}</small>
+            </div>
+          </div>
+          <div class="menu-sep" aria-hidden="true" />
+          <button type="button" class="menu-item" role="menuitem" @click="openChangePassword">
+            <Icon name="shield" :size="15" />
+            修改密码
+          </button>
+          <button type="button" class="menu-item danger" role="menuitem" @click="logout">
+            <Icon name="logout" :size="15" />
+            退出登录
+          </button>
+        </div>
+      </div>
     </div>
 
-    <div class="account">
-      <div class="who" :title="auth.user?.username">
-        <span class="avatar" aria-hidden="true">{{ initial }}</span>
-        <span class="text">
-          <b>{{ auth.user?.display_name || auth.user?.username }}</b>
-          <small>{{ auth.isAdmin ? '管理员' : '普通用户' }}</small>
-        </span>
-      </div>
-      <button class="logout" type="button" title="退出登录" aria-label="退出登录" @click="logout">
-        <Icon name="logout" :size="16" />
-      </button>
-    </div>
+    <ChangePasswordDialog :open="passwordOpen" @close="passwordOpen = false" />
   </header>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import ChangePasswordDialog from './ChangePasswordDialog.vue'
 import Icon from './Icon.vue'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
@@ -59,12 +110,26 @@ const auth = useAuthStore()
 const ui = useUiStore()
 const route = useRoute()
 const router = useRouter()
+
+const searchWrap = ref<HTMLElement | null>(null)
+const userWrap = ref<HTMLElement | null>(null)
 const searchInput = ref<HTMLInputElement | null>(null)
 const search = ref('')
+const searchOpen = ref(false)
+const userMenuOpen = ref(false)
+const passwordOpen = ref(false)
+const scrolled = ref(false)
 
 const initial = computed(() =>
   (auth.user?.display_name || auth.user?.username || 'A').slice(0, 1).toUpperCase(),
 )
+
+const showBack = computed(() => route.name === 'movie-detail')
+
+function goBack() {
+  if (window.history.state?.back) router.back()
+  else void router.push('/movies')
+}
 
 watch(
   () => route.query.query,
@@ -74,28 +139,104 @@ watch(
   { immediate: true },
 )
 
+watch(
+  () => route.fullPath,
+  () => {
+    userMenuOpen.value = false
+  },
+)
+
+function openSearch() {
+  userMenuOpen.value = false
+  searchOpen.value = true
+  nextTick(() => {
+    searchInput.value?.focus()
+    searchInput.value?.select()
+  })
+}
+
+function onSearchEsc() {
+  searchOpen.value = false
+}
+
+function onSearchBlur() {
+  // 输入框为空时失焦自动收回为搜索图标。
+  window.setTimeout(() => {
+    if (!searchOpen.value) return
+    const active = document.activeElement
+    if (active && searchWrap.value?.contains(active)) return
+    if (!search.value.trim()) searchOpen.value = false
+  }, 120)
+}
+
 function goSearch() {
   const query = search.value.trim()
-  router.push({ path: '/movies', query: query ? { query } : {} })
+  void router.push({ path: '/movies', query: query ? { query } : {} })
+  searchOpen.value = false
+}
+
+function toggleUserMenu() {
+  userMenuOpen.value = !userMenuOpen.value
+  if (userMenuOpen.value) searchOpen.value = false
+}
+
+function openChangePassword() {
+  userMenuOpen.value = false
+  passwordOpen.value = true
 }
 
 function logout() {
+  userMenuOpen.value = false
   auth.logout()
   ui.pushToast('已退出登录')
-  router.push('/login')
+  void router.push('/login')
 }
 
 function onGlobalKeydown(event: KeyboardEvent) {
   const target = event.target as HTMLElement | null
   const typing = target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    openSearch()
+    return
+  }
   if (event.key === '/' && !typing) {
     event.preventDefault()
-    searchInput.value?.focus()
+    openSearch()
+    return
+  }
+  if (event.key === 'Escape') {
+    if (userMenuOpen.value) userMenuOpen.value = false
+    else if (searchOpen.value) searchOpen.value = false
   }
 }
 
-onMounted(() => document.addEventListener('keydown', onGlobalKeydown))
-onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKeydown))
+function onDocumentMouseDown(event: MouseEvent) {
+  const target = event.target as Node | null
+  if (!target) return
+  if (userMenuOpen.value && userWrap.value && !userWrap.value.contains(target)) {
+    userMenuOpen.value = false
+  }
+  if (searchOpen.value && searchWrap.value && !searchWrap.value.contains(target)) {
+    if (!search.value.trim()) searchOpen.value = false
+  }
+}
+
+function onWindowScroll() {
+  scrolled.value = window.scrollY > 8
+}
+
+onMounted(() => {
+  document.addEventListener('keydown', onGlobalKeydown)
+  document.addEventListener('mousedown', onDocumentMouseDown)
+  window.addEventListener('scroll', onWindowScroll, { passive: true })
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onGlobalKeydown)
+  document.removeEventListener('mousedown', onDocumentMouseDown)
+  window.removeEventListener('scroll', onWindowScroll)
+})
 </script>
 
 <style scoped lang="scss">
@@ -108,9 +249,19 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKeydown))
   align-items: center;
   gap: 12px;
   padding: 0 20px 0 0;
-  border-bottom: 1px solid var(--line);
   background: rgba(15, 16, 19, 0.86);
   backdrop-filter: blur(12px);
+  transition: background-color 0.2s;
+
+  &.on-detail {
+    background: linear-gradient(180deg, rgba(15, 16, 19, 0.5) 0%, rgba(15, 16, 19, 0.16) 100%);
+    backdrop-filter: none;
+  }
+
+  &.on-detail.is-scrolled {
+    background: rgba(15, 16, 19, 0.9);
+    backdrop-filter: blur(12px);
+  }
 }
 
 .header .brand {
@@ -154,105 +305,43 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKeydown))
   letter-spacing: 0.08em;
 }
 
-.header .search-wrap {
-  position: relative;
-  display: flex;
-  max-width: 520px;
-  min-width: 140px;
-  flex: 1 1 0%;
-  align-items: center;
-}
-
-.header .search-icon {
-  position: absolute;
-  left: 14px;
-  color: var(--muted);
-  pointer-events: none;
-}
-
-.header .search {
-  width: 100%;
+.header-back {
+  display: inline-flex;
   height: 38px;
-  padding: 0 44px 0 38px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 0 14px 0 9px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--panel);
   color: var(--text);
-  font-size: var(--text-base);
-  text-overflow: ellipsis;
-  outline: none;
-  transition: border-color 0.15s;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    scale 0.1s ease-out;
 
-  &:focus {
-    border-color: var(--accent);
+  &:hover {
+    border-color: var(--line-strong);
+    background: var(--control);
   }
 
-  &::-webkit-search-cancel-button {
-    display: none;
+  &:active {
+    scale: 0.96;
   }
 }
 
-.header .kbd {
-  position: absolute;
-  right: 12px;
-  display: grid;
-  min-width: 20px;
-  height: 20px;
-  place-items: center;
-  padding: 0 5px;
-  border: 1px solid var(--line-strong);
-  border-radius: 5px;
-  color: var(--muted);
-  font: 600 var(--text-2xs) / 1 var(--font-mono);
-  pointer-events: none;
-}
-
-.header .account {
+.header-right {
   display: flex;
-  margin-left: auto;
   flex: 0 0 auto;
   align-items: center;
   gap: 8px;
+  margin-left: auto;
 }
 
-.header .who {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 4px 12px 4px 5px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--panel);
-}
-
-.header .avatar {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: var(--text-xs);
-  font-weight: 700;
-}
-
-.header .who .text {
-  display: grid;
-  line-height: 1.25;
-
-  b {
-    font-size: var(--text-sm);
-    font-weight: 600;
-  }
-
-  small {
-    color: var(--muted);
-    font-size: var(--text-2xs);
-  }
-}
-
-.header .logout {
+.icon-btn {
   display: grid;
   width: 38px;
   height: 38px;
@@ -266,15 +355,199 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKeydown))
   transition:
     border-color 0.15s,
     color 0.15s,
+    background-color 0.15s,
     scale 0.1s ease-out;
 
   &:hover {
-    border-color: rgba(255, 123, 123, 0.5);
-    color: var(--danger);
+    border-color: var(--line-strong);
+    color: var(--text);
   }
 
   &:active {
     scale: 0.95;
+  }
+
+  &.on {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+}
+
+.search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.search-box {
+  position: relative;
+  display: flex;
+  width: min(360px, 42vw);
+  align-items: center;
+  transform-origin: right center;
+  animation: search-expand 0.16s ease-out;
+}
+
+@keyframes search-expand {
+  from {
+    opacity: 0.4;
+    transform: scaleX(0.55);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.search-icon {
+  position: absolute;
+  left: 13px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.search {
+  width: 100%;
+  height: 38px;
+  padding: 0 40px 0 36px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  outline: none;
+  transition: border-color 0.15s;
+
+  &:focus {
+    border-color: var(--accent);
+  }
+
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
+}
+
+.kbd {
+  position: absolute;
+  right: 11px;
+  display: grid;
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  color: var(--muted);
+  font: 600 var(--text-2xs) / 1 var(--font-mono);
+  pointer-events: none;
+}
+
+.user-wrap {
+  position: relative;
+}
+
+.user-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 224px;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--float, var(--panel));
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  animation: menu-in 0.14s ease-out;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+.user-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 10px;
+}
+
+.avatar {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.user-meta-text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+
+  b {
+    overflow: hidden;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    overflow: hidden;
+    color: var(--muted);
+    font-size: var(--text-2xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 2px 0 6px;
+  background: var(--line);
+}
+
+.menu-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+
+  &:hover {
+    background: var(--control);
+  }
+
+  &.danger:hover {
+    background: var(--danger-soft);
+    color: var(--danger);
   }
 }
 
@@ -288,45 +561,34 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKeydown))
   cursor: pointer;
 }
 
-@media (width <= 1180px) {
-  .header .who .text {
-    display: none;
-  }
-
-  .header .who {
-    padding: 4px;
-  }
-}
-
 @media (hover: none), (width <= 1024px) {
-  .header .kbd {
+  .kbd {
     display: none;
   }
 
-  .header .search {
+  .search {
     padding-right: 14px;
   }
 }
 
 @media (width <= 760px) {
   .header {
-    flex-wrap: wrap;
-    gap: 8px 6px;
+    gap: 6px;
     height: auto;
-    padding: 8px 12px 10px;
+    padding: 8px 10px 10px;
   }
 
   .header .menu-btn {
     display: grid;
-    width: 44px;
-    height: 44px;
+    width: 42px;
+    height: 42px;
     place-items: center;
     padding: 0;
   }
 
   .header .brand {
     width: auto;
-    height: 44px;
+    height: 42px;
     margin: 0;
     border: 0;
     background: transparent;
@@ -337,25 +599,30 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onGlobalKeydown))
     display: none;
   }
 
-  .header .account {
-    margin-left: auto;
+  .header-back {
+    height: 42px;
+    padding: 0 12px 0 8px;
   }
 
-  .header .logout {
-    width: 44px;
-    height: 44px;
+  .header-right {
+    gap: 6px;
   }
 
-  .header .search-wrap {
-    order: 1;
-    max-width: none;
-    flex: 1 1 100%;
+  .icon-btn {
+    width: 42px;
+    height: 42px;
   }
 
-  .header .search {
-    height: 44px;
-    padding-left: 36px;
-    font-size: var(--text-base);
+  .search-box {
+    width: min(40vw, 200px);
+  }
+
+  .search {
+    height: 42px;
+  }
+
+  .user-menu {
+    width: min(224px, calc(100vw - 24px));
   }
 }
 </style>
