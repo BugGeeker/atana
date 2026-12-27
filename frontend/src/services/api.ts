@@ -8,6 +8,7 @@ import type {
   MovieInput,
   PageResult,
   ScanStatus,
+  ScrapeCandidate,
   ScrapeSource,
   Stats,
   StorageItem,
@@ -29,6 +30,10 @@ export const authApi = {
   },
   async me() {
     const { data } = await http.get<User>('/api/auth/me')
+    return data
+  },
+  async changePassword(payload: { old_password: string; new_password: string }) {
+    const { data } = await http.post<{ changed: boolean }>('/api/auth/change-password', payload)
     return data
   },
 }
@@ -65,10 +70,19 @@ export const moviesApi = {
     const { data } = await http.delete<{ deleted: boolean }>(`/api/movies/${id}`)
     return data
   },
-  async scrape(id: number, payload: { source_id?: number; query?: string }) {
+  async scrapeSearch(id: number, payload: { source_id?: number; query?: string }) {
+    const { data } = await http.post<{
+      items: ScrapeCandidate[]
+      provider: string
+      source_id: number
+    }>(`/api/movies/${id}/scrape/search`, payload, { timeout: 60_000 })
+    return data
+  },
+  async scrape(id: number, payload: { source_id?: number; query?: string; candidate_id?: string }) {
     const { data } = await http.post<{ movie: Movie; provider: string }>(
       `/api/movies/${id}/scrape`,
       payload,
+      { timeout: 60_000 },
     )
     return data
   },

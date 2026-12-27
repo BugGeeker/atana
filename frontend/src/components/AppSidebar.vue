@@ -19,6 +19,7 @@
         v-for="item in items"
         :key="item.to"
         class="nav-item"
+        :class="{ on: isActive(item.to) }"
         :to="item.to"
         active-class="on"
         @click="ui.sidebarOpen = false"
@@ -60,7 +61,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import Icon from './Icon.vue'
 import { systemApi } from '../services/api'
 import { useAuthStore } from '../stores/auth'
@@ -69,7 +70,13 @@ import type { Health } from '../types'
 
 const auth = useAuthStore()
 const ui = useUiStore()
+const route = useRoute()
 const health = ref<Health | null>(null)
+
+// 详情页等子路由也保持对应主菜单高亮。
+function isActive(target: string) {
+  return route.path === target || route.path.startsWith(`${target}/`)
+}
 
 const items = computed(() => {
   const base = [

@@ -39,6 +39,7 @@ func adapt(handler func(*app.RequestContext)) app.HandlerFunc {
 }
 
 func (s *Server) Register(h *server.Hertz) {
+	s.cleanupLegacyMovieCodes()
 	h.Use(s.corsMiddleware())
 	h.Use(s.authMiddleware())
 
@@ -53,6 +54,7 @@ func (s *Server) Register(h *server.Hertz) {
 	post("/auth/login", s.login)
 	post("/auth/register", s.register)
 	get("/auth/me", s.me)
+	post("/auth/change-password", s.changePassword)
 
 	get("/stats", s.stats)
 
@@ -61,6 +63,7 @@ func (s *Server) Register(h *server.Hertz) {
 	get("/movies/:id", s.getMovie)
 	put("/movies/:id", s.updateMovie)
 	del("/movies/:id", s.deleteMovie)
+	post("/movies/:id/scrape/search", s.searchMovieScrape)
 	post("/movies/:id/scrape", s.scrapeMovie)
 	post("/movies/:id/translate", s.translateMovie)
 	get("/movies/:id/stream", s.streamMovie)
@@ -333,12 +336,12 @@ type loginRequest struct {
 }
 
 type userDTO struct {
-	ID          uint      `json:"id"`
-	Username    string    `json:"username"`
-	DisplayName string    `json:"display_name"`
-	Role        string    `json:"role"`
-	CreatedAt   any       `json:"created_at"`
-	LibraryIDs  []uint    `json:"library_ids"`
+	ID          uint   `json:"id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+	Role        string `json:"role"`
+	CreatedAt   any    `json:"created_at"`
+	LibraryIDs  []uint `json:"library_ids"`
 }
 
 func (s *Server) toUserDTO(user model.User) userDTO {
@@ -427,6 +430,53 @@ func (s *Server) me(c *app.RequestContext) {
 	ok(c, s.toUserDTO(*user))
 }
 
+func (s *Server) changePassword(c *app.RequestContext) {
+	user := currentUser(c)
+	if user == nil {
+		fail(c, consts.StatusUnauthorized, "未登录")
+		return
+	}
+	var req struct {
+		OldPassword string `json:"old_password"`
+		NewPassword string `json:"new_password"`
+	}
+	if err := bindJSON(c, &req); err != nil {
+		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	if len(req.NewPassword) < 6 {
+		fail(c, consts.StatusBadRequest, "新密码至少 6 个字符")
+		return
+	}
+	if len(req.NewPassword) > 72 {
+		fail(c, consts.StatusBadRequest, "新密码不能超过 72 个字符")
+		return
+	}
+	var record model.User
+	if err := s.db.First(&record, user.ID).Error; err != nil {
+		fail(c, consts.StatusNotFound, "用户不存在")
+		return
+	}
+	if !auth.CheckPassword(record.PasswordHash, req.OldPassword) {
+		fail(c, consts.StatusBadRequest, "当前密码不正确")
+		return
+	}
+	if req.NewPassword == req.OldPassword {
+		fail(c, consts.StatusBadRequest, "新密码不能与当前密码相同")
+		return
+	}
+	hash, err := auth.HashPassword(req.NewPassword)
+	if err != nil {
+		fail(c, consts.StatusInternalServerError, "密码加密失败")
+		return
+	}
+	if err := s.db.Model(&record).Update("password_hash", hash).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "修改密码失败")
+		return
+	}
+	ok(c, utils.H{"changed": true})
+}
+
 // ---------- 概览 ----------
 
 func (s *Server) stats(c *app.RequestContext) {
@@ -480,13 +530,13 @@ func (s *Server) stats(c *app.RequestContext) {
 		recent = append(recent, s.buildMovieDTO(movie, false))
 	}
 	ok(c, utils.H{
-		"movies":      movieCount,
-		"actors":      actorCount,
-		"categories":  categoryCount,
-		"libraries":   libraryCount,
-		"storages":    storageCount,
-		"unscraped":   unscraped,
-		"subtitles":   subtitleCount,
-		"recent":      recent,
+		"movies":     movieCount,
+		"actors":     actorCount,
+		"categories": categoryCount,
+		"libraries":  libraryCount,
+		"storages":   storageCount,
+		"unscraped":  unscraped,
+		"subtitles":  subtitleCount,
+		"recent":     recent,
 	})
 }

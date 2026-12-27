@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -18,10 +19,28 @@ var (
 	videoExtensions = map[string]bool{
 		".mp4": true, ".mkv": true, ".avi": true, ".mov": true, ".ts": true, ".m2ts": true,
 		".wmv": true, ".flv": true, ".rmvb": true, ".webm": true, ".m4v": true, ".mpg": true,
+		".strm": true,
 	}
-	codePattern = regexp.MustCompile(`(?i)([a-z]{2,10})[-_ ]?(\d{2,5})`)
-	bracketPattern = regexp.MustCompile(`[\[\(【（][^\]\)】）]*[\]\)】）]`)
+	bracketPattern      = regexp.MustCompile(`[\[\(【（][^\]\)】）]*[\]\)】）]`)
+	releaseTokenPattern = regexp.MustCompile(`(?i)\b(2160p|1080p|720p|480p|4k|8k|uhd|hdr10|hdr|bluray|blu-ray|web-dl|webrip|hdrip|dvdrip|bdrip|remux|x264|x265|h264|h265|hevc|avc|aac|ac3|dts|dts-hd|truehd|atmos|10bit|8bit)\b`)
+	yearBracketPattern  = regexp.MustCompile(`[\[\(【（]\s*((?:19|20)\d{2})\s*[\]\)】）]`)
+	yearPattern         = regexp.MustCompile(`(?:19|20)\d{2}`)
+	// 仅识别 JAV 影片的番号（如 SSIS-123、FC2-PPV-1234567、259LUXU-1234），普通电影/剧集不生成 code。
+	fc2CodePattern        = regexp.MustCompile(`(?i)\bFC2[-_ ]?PPV[-_ ]?(\d{5,8})\b`)
+	javCodePattern        = regexp.MustCompile(`(?i)\b([a-z]{2,6})[-_](\d{3,5})\b`)
+	numericJavCodePattern = regexp.MustCompile(`(?i)\b(\d{3})([a-z]{2,6})[-_](\d{3,5})\b`)
+	compactJavCodePattern = regexp.MustCompile(`(?i)^([a-z]{2,6})(\d{3,5})$`)
 )
+
+var nonJAVCodePrefixes = map[string]bool{
+	"atn": true, "the": true, "web": true, "dl": true, "bd": true, "hd": true, "dvd": true,
+	"rip": true, "vol": true, "part": true, "disc": true, "cd": true, "season": true,
+	"episode": true, "ep": true, "no": true, "mv": true, "ost": true, "tv": true,
+	"cut": true, "ver": true, "uncut": true, "remux": true, "uhd": true, "hdr": true,
+	"bluray": true, "hevc": true, "avc": true, "aac": true, "ac3": true, "dts": true,
+	"atmos": true, "ddp": true, "bbc": true, "hbo": true, "nhk": true, "cctv": true,
+	"itv": true, "amzn": true, "dsnp": true, "hulu": true,
+}
 
 // StartWorkers 注册并启动异步任务消费者（媒体库扫描等）。
 func (s *Server) StartWorkers() error {
@@ -35,6 +54,14 @@ func (s *Server) StartWorkers() error {
 				return err
 			}
 			return s.runLibraryScan(ctx, payload.LibraryID)
+		case "movie:scrape":
+			var payload struct {
+				MovieID uint `json:"movie_id"`
+			}
+			if err := json.Unmarshal(task.Payload, &payload); err != nil {
+				return err
+			}
+			return s.autoScrapeMovie(ctx, payload.MovieID)
 		}
 		return nil
 	})
@@ -44,27 +71,105 @@ func isVideoFile(name string) bool {
 	return videoExtensions[strings.ToLower(filepath.Ext(name))]
 }
 
-func parseVideoFilename(name string) (code, title string) {
+func extractYear(base string) string {
+	if match := yearBracketPattern.FindStringSubmatch(base); len(match) == 2 {
+		return match[1]
+	}
+	for _, index := range yearPattern.FindAllStringIndex(base, -1) {
+		start, end := index[0], index[1]
+		if start > 0 {
+			prev := base[start-1]
+			if (prev >= '0' && prev <= '9') || prev == 'x' || prev == 'X' {
+				continue
+			}
+		}
+		if end < len(base) {
+			next := base[end]
+			if next >= '0' && next <= '9' {
+				continue
+			}
+			switch next {
+			case 'p', 'P', 'i', 'I', 'x', 'X', 'k', 'K':
+				continue
+			}
+		}
+		return base[start:end]
+	}
+	return ""
+}
+
+// parseJAVCode 从文本中提取 JAV 番号，普通影视名称不会返回结果。
+func parseJAVCode(text string) (code, matched string) {
+	if match := fc2CodePattern.FindStringSubmatch(text); len(match) == 2 {
+		return "FC2-PPV-" + match[1], match[0]
+	}
+	for _, match := range javCodePattern.FindAllStringSubmatch(text, -1) {
+		if nonJAVCodePrefixes[strings.ToLower(match[1])] {
+			continue
+		}
+		return strings.ToUpper(match[1] + "-" + match[2]), match[0]
+	}
+	if match := numericJavCodePattern.FindStringSubmatch(text); len(match) == 4 {
+		return strings.ToUpper(match[1] + match[2] + "-" + match[3]), match[0]
+	}
+	return "", ""
+}
+
+// normalizeJAVCode 校验并规范化番号；不符合番号格式的内容会被拒绝。
+func normalizeJAVCode(value string) (string, bool) {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return "", false
+	}
+	if code, _ := parseJAVCode(trimmed); code != "" {
+		return code, true
+	}
+	if match := compactJavCodePattern.FindStringSubmatch(trimmed); len(match) == 3 {
+		if !nonJAVCodePrefixes[strings.ToLower(match[1])] {
+			return strings.ToUpper(match[1] + "-" + match[2]), true
+		}
+	}
+	return "", false
+}
+
+// cleanupLegacyMovieCodes 清理旧版本为普通影片自动生成的 code，仅保留 JAV 番号。
+func (s *Server) cleanupLegacyMovieCodes() {
+	var movies []model.Movie
+	if err := s.db.Where("code IS NOT NULL AND code <> ''").Find(&movies).Error; err != nil {
+		return
+	}
+	for i := range movies {
+		normalized, valid := normalizeJAVCode(movies[i].Code)
+		if !valid {
+			s.db.Model(&model.Movie{}).Where("id = ?", movies[i].ID).Update("code", "")
+			continue
+		}
+		if normalized != movies[i].Code {
+			s.db.Model(&model.Movie{}).Where("id = ?", movies[i].ID).Update("code", normalized)
+		}
+	}
+}
+
+// parseVideoFilename 从文件名解析 JAV 番号、片名与年份，并尽量清理画质、编码等发布标记。
+func parseVideoFilename(name string) (code, title, year string) {
 	base := strings.TrimSuffix(name, filepath.Ext(name))
-	if match := codePattern.FindStringSubmatch(base); len(match) == 3 {
-		code = strings.ToUpper(match[1] + "-" + match[2])
-	}
+	year = extractYear(base)
+	code, matchedCode := parseJAVCode(base)
 	cleaned := bracketPattern.ReplaceAllString(base, " ")
-	if code != "" {
-		cleaned = codePattern.ReplaceAllString(cleaned, " ")
+	if matchedCode != "" {
+		cleaned = strings.Replace(cleaned, matchedCode, " ", 1)
 	}
-	cleaned = strings.NewReplacer("_", " ", ".", " ", "-", " ").Replace(cleaned)
+	if year != "" {
+		cleaned = strings.Replace(cleaned, year, " ", 1)
+	}
+	cleaned = strings.NewReplacer("_", " ", ".", " ").Replace(cleaned)
+	cleaned = releaseTokenPattern.ReplaceAllString(cleaned, " ")
+	cleaned = strings.ReplaceAll(cleaned, "-", " ")
 	title = strings.Join(strings.Fields(cleaned), " ")
 	if title == "" {
 		title = base
 	}
-	if code == "" {
-		code = strings.ToUpper(strings.ReplaceAll(title, " ", "-"))
-		if len(code) > 32 {
-			code = code[:32]
-		}
-	}
-	return code, title
+	return code, title, year
 }
 
 func (s *Server) runLibraryScan(ctx context.Context, libraryID uint) error {
@@ -135,7 +240,7 @@ func (s *Server) runLibraryScan(ctx context.Context, libraryID uint) error {
 			}
 			continue
 		}
-		code, title := parseVideoFilename(file.Name)
+		code, title, _ := parseVideoFilename(file.Name)
 		movie := model.Movie{
 			LibraryID: libraryID,
 			Title:     title,
@@ -145,6 +250,10 @@ func (s *Server) runLibraryScan(ctx context.Context, libraryID uint) error {
 		}
 		if err := s.db.Create(&movie).Error; err == nil {
 			status.Imported++
+			// 新入库影片异步执行自动刮削，避免阻塞媒体库扫描。
+			if _, err := s.queue.Enqueue(ctx, "movie:scrape", map[string]uint{"movie_id": movie.ID}); err != nil {
+				log.Printf("[atana] 提交自动刮削任务失败(影片 %d): %v", movie.ID, err)
+			}
 		}
 	}
 	status.Status = "done"

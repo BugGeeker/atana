@@ -49,6 +49,10 @@ func Open(cfg *config.Config) (*DB, error) {
 	if err := result.seed(cfg); err != nil {
 		return nil, err
 	}
+	// 兼容旧版本默认配置：api.themoviedb.org 在部分网络下存在 DNS 污染，默认改用 api.tmdb.org。
+	_ = db.Model(&model.ScrapeSource{}).
+		Where("type = ? AND base_url IN ?", "tmdb", []string{"https://api.themoviedb.org/3", "https://api.themoviedb.org/3/"}).
+		Update("base_url", "https://api.tmdb.org/3").Error
 	return result, nil
 }
 
@@ -89,7 +93,7 @@ func (d *DB) seed(cfg *config.Config) error {
 	}
 
 	sources := []model.ScrapeSource{
-		{Name: "TheMovieDB", Type: "tmdb", BaseURL: "https://api.themoviedb.org/3", Config: map[string]string{"language": "zh-CN"}, Enabled: true, Priority: 1},
+		{Name: "TheMovieDB", Type: "tmdb", BaseURL: "https://api.tmdb.org/3", Config: map[string]string{"language": "zh-CN"}, Enabled: true, Priority: 1},
 		{Name: "TheTvDB", Type: "tvdb", BaseURL: "https://api4.thetvdb.com/v4", Config: map[string]string{"language": "zho"}, Enabled: true, Priority: 2},
 		{Name: "CommunityScrapers (Stash)", Type: "stash", Config: map[string]string{"scraper_dir": cfg.ScrapersDir}, Enabled: true, Priority: 3},
 	}
@@ -202,7 +206,7 @@ func (d *DB) seed(cfg *config.Config) error {
 		{
 			title: "星际回声", original: "Echoes of the Stars", code: "ATN-001", country: "中国大陆", cert: "PG-13",
 			overview: "一支深空探测队在废弃空间站中捕捉到来自母星的旧日信号，队长必须在真相与返航之间做出抉择。",
-			rating: 8.2, date: "2024-05-17", genres: []string{"Sci-Fi", "Adventure"},
+			rating:   8.2, date: "2024-05-17", genres: []string{"Sci-Fi", "Adventure"},
 			cast: []struct{ name, character, job string }{
 				{"林夏", "队长 沈岚", "演员"}, {"高桥健", "通讯官 凯", "演员"}, {"陈默", "", "导演"},
 			},
@@ -211,7 +215,7 @@ func (d *DB) seed(cfg *config.Config) error {
 		{
 			title: "霓虹港湾", original: "Neon Harbor", code: "ATN-002", country: "日本", cert: "PG",
 			overview: "在灯火永不熄灭的海港城市，一名少女与流浪机器人结伴，寻找遗失在潮汐里的记忆碎片。",
-			rating: 8.7, date: "2023-11-03", genres: []string{"Animation", "Fantasy"},
+			rating:   8.7, date: "2023-11-03", genres: []string{"Animation", "Fantasy"},
 			cast: []struct{ name, character, job string }{
 				{"佐藤遥", "小凪", "演员"}, {"星野葵", "琉花", "演员"}, {"高桥健", "", "导演"},
 			},
@@ -220,7 +224,7 @@ func (d *DB) seed(cfg *config.Config) error {
 		{
 			title: "午夜协议", original: "Midnight Protocol", code: "ATN-003", country: "美国", cert: "R",
 			overview: "午夜零点，一套失控的城市安防协议启动了倒计时，退役特工不得不重返他曾背叛的机构。",
-			rating: 7.6, date: "2024-08-22", genres: []string{"Action", "Thriller"},
+			rating:   7.6, date: "2024-08-22", genres: []string{"Action", "Thriller"},
 			cast: []struct{ name, character, job string }{
 				{"诺亚·里德", "伊森·科尔", "演员"}, {"艾玛·肖", "玛拉", "演员"}, {"陈默", "", "编剧"},
 			},
@@ -229,7 +233,7 @@ func (d *DB) seed(cfg *config.Config) error {
 		{
 			title: "最后的灯塔", original: "The Last Lighthouse", code: "ATN-004", country: "英国", cert: "PG-13",
 			overview: "孤岛灯塔看守人收到一封来自三十年前的信，信中记录着一场从未被公开的海难。",
-			rating: 8.0, date: "2022-09-15", genres: []string{"Drama", "Mystery"},
+			rating:   8.0, date: "2022-09-15", genres: []string{"Drama", "Mystery"},
 			cast: []struct{ name, character, job string }{
 				{"艾玛·肖", "克莱尔", "演员"}, {"诺亚·里德", "托马斯", "演员"},
 			},
@@ -238,7 +242,7 @@ func (d *DB) seed(cfg *config.Config) error {
 		{
 			title: "深海来信", original: "Letters from the Deep", code: "ATN-005", country: "韩国", cert: "PG-13",
 			overview: "海洋研究员在深海热泉旁发现一只仍在校准的漂流瓶，瓶中字迹与失踪的恋人如出一辙。",
-			rating: 7.9, date: "2023-02-14", genres: []string{"Romance", "Drama"},
+			rating:   7.9, date: "2023-02-14", genres: []string{"Romance", "Drama"},
 			cast: []struct{ name, character, job string }{
 				{"金秀妍", "尹海琳", "演员"}, {"朴志勋", "姜宇镇", "演员"},
 			},
@@ -247,7 +251,7 @@ func (d *DB) seed(cfg *config.Config) error {
 		{
 			title: "发条花园", original: "Clockwork Garden", code: "ATN-006", country: "法国", cert: "G",
 			overview: "一座由发条驱动的秘密花园每年只开放一天，两个孩子决定在闭园前修好停摆多年的中心钟塔。",
-			rating: 8.4, date: "2021-12-18", genres: []string{"Animation", "Family"},
+			rating:   8.4, date: "2021-12-18", genres: []string{"Animation", "Family"},
 			cast: []struct{ name, character, job string }{
 				{"莱昂·莫罗", "", "导演"}, {"苏晴", "配音 小满", "演员"},
 			},
@@ -256,7 +260,7 @@ func (d *DB) seed(cfg *config.Config) error {
 		{
 			title: "沙漠蜃景", original: "Desert Mirage", code: "ATN-007", country: "印度", cert: "PG",
 			overview: "一位年迈的向导带着失意的建筑师穿越塔尔沙漠，沿途的村庄正在一一消失。",
-			rating: 7.2, date: "2020-06-05", genres: []string{"Musical", "Drama"},
+			rating:   7.2, date: "2020-06-05", genres: []string{"Musical", "Drama"},
 			cast: []struct{ name, character, job string }{
 				{"阿米特·拉奥", "向导 巴尔拉姆", "演员"},
 			},
@@ -265,7 +269,7 @@ func (d *DB) seed(cfg *config.Config) error {
 		{
 			title: "雪线之上", original: "Above the Snow Line", code: "ATN-008", country: "中国大陆", cert: "G",
 			overview: "纪录片团队历时三年跟拍高原巡护队，记录他们在雪线之上守护野生动物的日常。",
-			rating: 8.9, date: "2024-01-10", genres: []string{"Documentary", "Adventure"},
+			rating:   8.9, date: "2024-01-10", genres: []string{"Documentary", "Adventure"},
 			cast: []struct{ name, character, job string }{
 				{"林夏", "", "导演"}, {"苏晴", "", "编剧"},
 			},
@@ -274,7 +278,7 @@ func (d *DB) seed(cfg *config.Config) error {
 		{
 			title: "绯红守夜人", original: "Crimson Night Watch", code: "ATN-009", country: "美国", cert: "R",
 			overview: "退休警探在整理旧案卷宗时发现，多起悬案都指向同一家早已倒闭的钟表行。",
-			rating: 8.1, date: "2022-04-28", genres: []string{"Crime", "Mystery"},
+			rating:   8.1, date: "2022-04-28", genres: []string{"Crime", "Mystery"},
 			cast: []struct{ name, character, job string }{
 				{"诺亚·里德", "警探 哈里森", "演员"}, {"艾玛·肖", "法医 琳", "演员"}, {"陈默", "", "导演"},
 			},
@@ -283,7 +287,7 @@ func (d *DB) seed(cfg *config.Config) error {
 		{
 			title: "星屑物语", original: "星屑の物語", code: "ATN-010", country: "日本", cert: "PG",
 			overview: "每当夏夜流星划过，小镇的旧钟楼便会多出一层，而只有患有夜盲症的少女能看见。",
-			rating: 8.5, date: "2023-07-07", genres: []string{"Drama", "Fantasy"},
+			rating:   8.5, date: "2023-07-07", genres: []string{"Drama", "Fantasy"},
 			cast: []struct{ name, character, job string }{
 				{"星野葵", "夜野月", "演员"}, {"佐藤遥", "森川灯", "演员"}, {"高桥健", "", "导演"},
 			},
@@ -296,7 +300,7 @@ func (d *DB) seed(cfg *config.Config) error {
 			LibraryID:       def.libraryID,
 			Title:           def.title,
 			OriginalTitle:   def.original,
-			Code:            def.code,
+			Code:            "",
 			Cover:           posterPath(index + 1),
 			Backdrop:        backdropPath((index % 6) + 1),
 			Overview:        def.overview,

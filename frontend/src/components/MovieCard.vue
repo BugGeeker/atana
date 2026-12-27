@@ -1,5 +1,5 @@
 <template>
-  <article class="card" @click="emit('open', movie)">
+  <article class="card" @click="goDetail">
     <div class="cover">
       <div class="ph" aria-hidden="true">
         <span>{{ parts[0] }}</span>
@@ -19,7 +19,7 @@
         @error="loaded = true"
       />
 
-      <span v-if="movie.code" class="code" :title="`影片代码：${movie.code}`">
+      <span v-if="movie.code" class="code" :title="`番号：${movie.code}`">
         {{ movie.code }}
       </span>
 
@@ -95,37 +95,13 @@
           {{ category.display_name || category.raw_name }}
         </span>
       </div>
-
-      <div class="actions">
-        <button class="btn detail-btn" type="button" @click.stop="emit('open', movie)">
-          <Icon name="eye" :size="13" />
-          查看详情
-        </button>
-        <button
-          v-if="movie.has_file"
-          class="btn play-btn"
-          type="button"
-          @click.stop="emit('play', movie)"
-        >
-          <Icon name="play" :size="12" filled />
-          播放
-        </button>
-        <button
-          v-else-if="admin"
-          class="btn play-btn"
-          type="button"
-          @click.stop="emit('edit', movie)"
-        >
-          <Icon name="edit" :size="12" />
-          编辑
-        </button>
-      </div>
     </div>
   </article>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import Icon from './Icon.vue'
 import type { ActorLink, Movie } from '../types'
 import { codeParts, mediaUrl } from '../utils/format'
@@ -136,12 +112,16 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  open: [movie: Movie]
   edit: [movie: Movie]
   play: [movie: Movie]
 }>()
 
+const router = useRouter()
 const loaded = ref(false)
+
+function goDetail() {
+  void router.push({ name: 'movie-detail', params: { id: props.movie.id } })
+}
 
 watch(
   () => props.movie.cover,
@@ -467,67 +447,6 @@ function actorTitle(actor: ActorLink): string {
   line-height: 20px;
 }
 
-.card .actions {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 6px;
-  margin-top: auto;
-  padding-top: 6px;
-}
-
-.card .btn {
-  display: inline-flex;
-  height: 30px;
-  min-width: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--control);
-  color: var(--text);
-  font-size: var(--text-xs);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    border-color 0.15s,
-    color 0.15s,
-    background 0.15s,
-    scale 0.1s ease-out;
-
-  &:active {
-    scale: 0.97;
-  }
-}
-
-.card .detail-btn {
-  color: var(--muted);
-  background: rgba(255, 255, 255, 0.024);
-  border-color: rgba(255, 255, 255, 0.07);
-}
-
-.card .play-btn {
-  border-color: rgba(122, 167, 255, 0.24);
-  background: var(--blue-soft);
-  color: var(--blue);
-  font-weight: 600;
-}
-
-@media (hover: hover) {
-  .card .detail-btn:hover {
-    border-color: var(--line-strong);
-    background: var(--control);
-    color: var(--text);
-  }
-
-  .card .play-btn:hover {
-    border-color: var(--blue);
-    background: rgba(122, 167, 255, 0.2);
-    color: rgb(159, 192, 255);
-  }
-}
-
 @media (width <= 760px) {
   .card .cover {
     aspect-ratio: 0.75 / 1;
@@ -536,10 +455,6 @@ function actorTitle(actor: ActorLink): string {
   .card .tool {
     width: 34px;
     height: 34px;
-  }
-
-  .card .btn {
-    height: 38px;
   }
 }
 </style>

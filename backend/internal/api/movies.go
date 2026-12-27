@@ -40,11 +40,11 @@ type categoryDTO struct {
 
 type movieDTO struct {
 	model.Movie
-	LibraryName string            `json:"library_name"`
-	Actors      []actorDTO        `json:"actors"`
-	Categories  []categoryDTO     `json:"categories"`
-	Subtitles   []model.Subtitle  `json:"subtitles,omitempty"`
-	HasFile     bool              `json:"has_file"`
+	LibraryName string           `json:"library_name"`
+	Actors      []actorDTO       `json:"actors"`
+	Categories  []categoryDTO    `json:"categories"`
+	Subtitles   []model.Subtitle `json:"subtitles,omitempty"`
+	HasFile     bool             `json:"has_file"`
 }
 
 func (s *Server) buildMovieDTO(movie model.Movie, withSubtitles bool) movieDTO {
@@ -491,7 +491,23 @@ func (s *Server) pickScrapeSource(movie *model.Movie, sourceID uint) (*model.Scr
 	return &source, nil
 }
 
-func (s *Server) scrapeMovie(c *app.RequestContext) {
+func buildScrapeQuery(movie *model.Movie, override string) providers.ScrapeQuery {
+	query := providers.ScrapeQuery{Code: movie.Code, SourceURL: movie.ScrapeSourceURL}
+	query.Title = movie.OriginalTitle
+	if query.Title == "" {
+		query.Title = movie.Title
+	}
+	if len(movie.ReleaseDate) >= 4 {
+		query.Year = movie.ReleaseDate[:4]
+	}
+	if strings.TrimSpace(override) != "" {
+		query.Title = strings.TrimSpace(override)
+	}
+	return query
+}
+
+// searchMovieScrape 先返回刮削源的候选结果列表，用户选择后再应用。
+func (s *Server) searchMovieScrape(c *app.RequestContext) {
 	if _, allowed := requireAdmin(c); !allowed {
 		return
 	}
@@ -520,20 +536,85 @@ func (s *Server) scrapeMovie(c *app.RequestContext) {
 		fail(c, consts.StatusBadRequest, err.Error())
 		return
 	}
-	query := providers.ScrapeQuery{Code: movie.Code, SourceURL: movie.ScrapeSourceURL}
-	query.Title = movie.OriginalTitle
-	if query.Title == "" {
-		query.Title = movie.Title
-	}
-	if strings.TrimSpace(req.Query) != "" {
-		query.Title = strings.TrimSpace(req.Query)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	result, err := scraper.Scrape(ctx, query)
+	items, err := scraper.Search(ctx, buildScrapeQuery(&movie, req.Query))
 	if err != nil {
 		fail(c, consts.StatusBadGateway, err.Error())
 		return
+	}
+	if items == nil {
+		items = []providers.ScrapeCandidate{}
+	}
+	ok(c, utils.H{"items": items, "provider": source.Name, "source_id": source.ID})
+}
+
+func (s *Server) scrapeMovie(c *app.RequestContext) {
+	if _, allowed := requireAdmin(c); !allowed {
+		return
+	}
+	id, err := paramID(c)
+	if err != nil {
+		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	var movie model.Movie
+	if err := s.db.First(&movie, id).Error; err != nil {
+		fail(c, consts.StatusNotFound, "影片不存在")
+		return
+	}
+	var req struct {
+		SourceID    uint   `json:"source_id"`
+		Query       string `json:"query"`
+		CandidateID string `json:"candidate_id"`
+	}
+	_ = bindJSON(c, &req)
+	source, err := s.pickScrapeSource(&movie, req.SourceID)
+	if err != nil {
+		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	scraper, err := providers.BuildScraper(*source)
+	if err != nil {
+		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	query := buildScrapeQuery(&movie, req.Query)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	var result *providers.ScrapeResult
+	if candidateID := strings.TrimSpace(req.CandidateID); candidateID != "" {
+		result, err = scraper.Fetch(ctx, query, candidateID)
+	} else {
+		// 未指定候选时不再盲取第一条，而是按片名与年份筛选可靠匹配。
+		var items []providers.ScrapeCandidate
+		items, err = scraper.Search(ctx, query)
+		if err != nil {
+			fail(c, consts.StatusBadGateway, err.Error())
+			return
+		}
+		picked := providers.PickBestCandidate(items, query.Title, query.Year)
+		if picked == nil {
+			fail(c, consts.StatusNotFound, fmt.Sprintf("未找到与「%s」匹配的刮削结果，请先搜索并手动选择", query.Title))
+			return
+		}
+		result, err = scraper.Fetch(ctx, query, picked.ID)
+	}
+	if err != nil {
+		fail(c, consts.StatusBadGateway, err.Error())
+		return
+	}
+	if err := s.applyScrapeResult(&movie, source, result); err != nil {
+		fail(c, consts.StatusInternalServerError, err.Error())
+		return
+	}
+	ok(c, utils.H{"movie": s.buildMovieDTO(movie, true), "provider": source.Name})
+}
+
+// applyScrapeResult 将刮削结果写入影片、分类与演员关联，供手动刮削与自动刮削复用。
+func (s *Server) applyScrapeResult(movie *model.Movie, source *model.ScrapeSource, result *providers.ScrapeResult) error {
+	if result == nil {
+		return fmt.Errorf("刮削结果为空")
 	}
 	if result.Title != "" {
 		movie.Title = result.Title
@@ -571,12 +652,13 @@ func (s *Server) scrapeMovie(c *app.RequestContext) {
 		movie.ScrapeSourceID = fmt.Sprintf("%s:%d", source.Type, movie.ID)
 	}
 	movie.ScrapeSourceURL = result.SourceURL
-	if err := s.db.Save(&movie).Error; err != nil {
-		fail(c, consts.StatusInternalServerError, "保存刮削结果失败: "+err.Error())
-		return
+	if err := s.db.Save(movie).Error; err != nil {
+		return fmt.Errorf("保存刮削结果失败: %w", err)
 	}
 	if len(result.Genres) > 0 {
-		_ = s.replaceMovieCategories(movie.ID, nil, result.Genres)
+		if err := s.replaceMovieCategories(movie.ID, nil, result.Genres); err != nil {
+			return fmt.Errorf("保存刮削分类失败: %w", err)
+		}
 	}
 	if len(result.Actors) > 0 {
 		inputs := make([]movieActorInput, 0, len(result.Actors))
@@ -586,9 +668,11 @@ func (s *Server) scrapeMovie(c *app.RequestContext) {
 				Character: actor.Character, Job: actor.Job,
 			})
 		}
-		_ = s.replaceMovieActors(movie.ID, inputs)
+		if err := s.replaceMovieActors(movie.ID, inputs); err != nil {
+			return fmt.Errorf("保存刮削演员失败: %w", err)
+		}
 	}
-	ok(c, utils.H{"movie": s.buildMovieDTO(movie, true), "provider": source.Name})
+	return nil
 }
 
 // ---------- 翻译 ----------
@@ -1012,6 +1096,12 @@ type streamingCloser struct {
 	cleanup func()
 }
 
+// limitedReadCloser 在限制读取长度的同时保留对底层 reader 的关闭能力。
+type limitedReadCloser struct {
+	io.Reader
+	io.Closer
+}
+
 func (s *streamingCloser) Read(p []byte) (int, error) {
 	n, err := s.reader.Read(p)
 	if err != nil {
@@ -1103,23 +1193,39 @@ func (s *Server) streamMovie(c *app.RequestContext) {
 		fail(c, consts.StatusBadRequest, err.Error())
 		return
 	}
+	transcodeMode := strings.EqualFold(c.Query("mode"), "transcode")
+	if isStrmFile(movie.FilePath) {
+		s.streamStrmMovie(c, movie, adapter, transcodeMode)
+		return
+	}
 	reader, size, err := adapter.Open(context.Background(), movie.FilePath)
 	if err != nil {
 		fail(c, consts.StatusNotFound, "无法读取媒体文件: "+err.Error())
 		return
 	}
-	if strings.EqualFold(c.Query("mode"), "transcode") {
+	localPath := ""
+	if transcodeMode {
 		if local, okLocal := adapter.(providers.LocalPathProvider); okLocal {
 			if fullPath, okPath := local.LocalPath(movie.FilePath); okPath {
-				_ = reader.Close()
-				s.streamTranscoded(c, fullPath, movie.FilePath, nil)
-				return
+				localPath = fullPath
 			}
 		}
-		s.streamTranscoded(c, "", movie.FilePath, reader)
+	}
+	s.serveMediaReader(c, movie.FilePath, reader, size, localPath)
+}
+
+// serveMediaReader 输出媒体流：转码模式交给 ffmpeg，原画模式支持 HTTP Range。
+func (s *Server) serveMediaReader(c *app.RequestContext, mediaPath string, reader io.ReadCloser, size int64, localPath string) {
+	if strings.EqualFold(c.Query("mode"), "transcode") {
+		if localPath != "" {
+			_ = reader.Close()
+			s.streamTranscoded(c, localPath, mediaPath, nil)
+			return
+		}
+		s.streamTranscoded(c, "", mediaPath, reader)
 		return
 	}
-	contentType := videoContentType(movie.FilePath)
+	contentType := videoContentType(mediaPath)
 	c.Header("Accept-Ranges", "bytes")
 	c.Header("Content-Type", contentType)
 	c.Header("Cache-Control", "no-store")
@@ -1148,7 +1254,7 @@ func (s *Server) streamMovie(c *app.RequestContext) {
 	c.Header("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, end, size))
 	c.Header("Content-Length", strconv.FormatInt(length, 10))
 	c.Status(consts.StatusPartialContent)
-	c.Response.SetBodyStream(&streamingCloser{reader: io.NopCloser(io.LimitReader(reader, length))}, int(length))
+	c.Response.SetBodyStream(&streamingCloser{reader: &limitedReadCloser{Reader: io.LimitReader(reader, length), Closer: reader}}, int(length))
 }
 
 // streamTranscoded 使用 ffmpeg 转码为可流式播放的碎片化 MP4。
@@ -1193,14 +1299,21 @@ func (s *Server) streamTranscoded(c *app.RequestContext, inputPath, displayPath 
 		_ = source.Close()
 		cleanup = func() { _ = os.Remove(inputPath) }
 	}
-	cmd := exec.Command(ffmpegPath,
-		"-hide_banner", "-loglevel", "error",
+	args := []string{"-hide_banner", "-loglevel", "error"}
+	if strings.HasPrefix(inputPath, "http://") || strings.HasPrefix(inputPath, "https://") {
+		args = append(args,
+			"-user_agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Atana/1.0",
+			"-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
+		)
+	}
+	args = append(args,
 		"-i", inputPath,
 		"-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
 		"-c:a", "aac", "-b:a", "128k",
 		"-movflags", "frag_keyframe+empty_moov+default_base_moof",
 		"-f", "mp4", "pipe:1",
 	)
+	cmd := exec.Command(ffmpegPath, args...)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		if cleanup != nil {

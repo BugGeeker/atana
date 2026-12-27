@@ -95,7 +95,7 @@ type memoryQueue struct {
 
 func NewMemory() Queue {
 	return &memoryQueue{
-		ch:   make(chan Task, 128),
+		ch:   make(chan Task, 1024),
 		stop: make(chan struct{}),
 	}
 }
