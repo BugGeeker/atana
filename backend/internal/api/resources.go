@@ -31,6 +31,7 @@ type libraryDTO struct {
 	StorageName string `json:"storage_name"`
 	StorageType string `json:"storage_type"`
 	MovieCount  int64  `json:"movie_count"`
+	SeriesCount int64  `json:"series_count"`
 }
 
 func (s *Server) listLibraries(c *app.RequestContext) {
@@ -55,6 +56,9 @@ func (s *Server) listLibraries(c *app.RequestContext) {
 			item.StorageType = storage.Type
 		}
 		s.db.Model(&model.Movie{}).Where("library_id = ?", library.ID).Count(&item.MovieCount)
+		if strings.EqualFold(strings.TrimSpace(library.MediaType), "tv") {
+			s.db.Model(&model.Series{}).Where("library_id = ?", library.ID).Count(&item.SeriesCount)
+		}
 		items = append(items, item)
 	}
 	ok(c, utils.H{"items": items, "total": len(items)})
@@ -66,6 +70,15 @@ type libraryInput struct {
 	StorageID      uint   `json:"storage_id"`
 	RootPath       string `json:"root_path"`
 	ScrapeSourceID uint   `json:"scrape_source_id"`
+	MediaType      string `json:"media_type"`
+}
+
+// normalizeMediaType 归一化媒体库类型，仅 tv 表示电视剧库，其余按影片库处理。
+func normalizeMediaType(value string) string {
+	if strings.EqualFold(strings.TrimSpace(value), "tv") {
+		return "tv"
+	}
+	return "movie"
 }
 
 func (s *Server) createLibrary(c *app.RequestContext) {
@@ -94,11 +107,13 @@ func (s *Server) createLibrary(c *app.RequestContext) {
 		Name: strings.TrimSpace(input.Name), Description: strings.TrimSpace(input.Description),
 		StorageID: input.StorageID, RootPath: strings.Trim(strings.TrimSpace(input.RootPath), "/"),
 		ScrapeSourceID: input.ScrapeSourceID,
+		MediaType:      normalizeMediaType(input.MediaType),
 	}
 	if err := s.db.Create(&library).Error; err != nil {
 		fail(c, consts.StatusInternalServerError, "创建媒体库失败: "+err.Error())
 		return
 	}
+	s.refreshLibraryWatchers()
 	ok(c, libraryDTO{Library: library, StorageName: storage.Name, StorageType: storage.Type})
 }
 
@@ -137,10 +152,12 @@ func (s *Server) updateLibrary(c *app.RequestContext) {
 	library.Description = strings.TrimSpace(input.Description)
 	library.RootPath = strings.Trim(strings.TrimSpace(input.RootPath), "/")
 	library.ScrapeSourceID = input.ScrapeSourceID
+	library.MediaType = normalizeMediaType(input.MediaType)
 	if err := s.db.Save(&library).Error; err != nil {
 		fail(c, consts.StatusInternalServerError, "保存媒体库失败: "+err.Error())
 		return
 	}
+	s.refreshLibraryWatchers()
 	ok(c, libraryDTO{Library: library})
 }
 
@@ -166,8 +183,18 @@ func (s *Server) deleteLibrary(c *app.RequestContext) {
 		s.db.Where("movie_id = ?", movie.ID).Delete(&model.Subtitle{})
 	}
 	s.db.Where("library_id = ?", id).Delete(&model.Movie{})
+	var seriesList []model.Series
+	s.db.Where("library_id = ?", id).Find(&seriesList)
+	for _, series := range seriesList {
+		s.db.Where("series_id = ?", series.ID).Delete(&model.Season{})
+		s.db.Where("series_id = ?", series.ID).Delete(&model.SeriesActor{})
+		s.db.Where("series_id = ?", series.ID).Delete(&model.SeriesCategory{})
+	}
+	s.db.Where("library_id = ?", id).Delete(&model.Series{})
+	s.db.Where("library_id = ?", id).Delete(&model.RemovedFile{})
 	s.db.Where("library_id = ?", id).Delete(&model.LibraryPermission{})
 	s.db.Delete(&library)
+	s.refreshLibraryWatchers()
 	ok(c, utils.H{"deleted": true})
 }
 
@@ -177,6 +204,7 @@ type scanStatusPayload struct {
 	Imported   int    `json:"imported"`
 	Updated    int    `json:"updated"`
 	Skipped    int    `json:"skipped"`
+	Removed    int    `json:"removed"`
 	Total      int    `json:"total"`
 	StartedAt  string `json:"started_at,omitempty"`
 	FinishedAt string `json:"finished_at,omitempty"`
@@ -381,6 +409,7 @@ func (s *Server) updateStorage(c *app.RequestContext) {
 		fail(c, consts.StatusInternalServerError, "保存存储失败: "+err.Error())
 		return
 	}
+	s.refreshLibraryWatchers()
 	ok(c, storage)
 }
 

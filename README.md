@@ -7,6 +7,7 @@ Atana 是一个自托管的影片媒体库管理系统，提供影片扫描导�
 - **存储位置**：本地存储、SMB / NAS、OpenList、Alist、阿里云盘、115 网盘、光鸭云盘，支持连通性测试与目录浏览。
 - **媒体库与影片管理**：多媒体库、目录扫描导入（支持常见视频格式及 `.strm` 文件）、JAV 番号识别、完整元数据字段（片名、原始片名、番号、封面、背景图、LOGO、简介、评分、上映日期、国家、类型、分级、演员、刮削来源等）。`code` 字段仅用于 JAV 影片的番号（如 `SSIS-123`、`FC2-PPV-1234567`），普通电影与电视剧不生成、不需要填写。
 - **元数据刮削**：TheMovieDB、TheTvDB、自定义 Stash CommunityScrapers YAML 刮削源，支持在线刮削并写回影片；新入库影片会从文件名解析片名与年份并自动异步刮削，仅在标题与年份可靠匹配时应用结果，不默认采用搜索结果第一条。
+- **合集**：刮削到 TheMovieDB 的 `belongs_to_collection` 等信息后，自动将属于同一合集的影片归入同一合集，并在“合集”页面统一浏览；管理员可在合集页面对已刮削的影片执行“同步已有影片”以补全合集归类。
 - **字幕下载与显示**：Thunder（迅雷字幕）、Subtitle Cat、自定义字幕源，支持在线搜索、下载、SRT 自动转 VTT，并在播放器中加载字幕。
 - **视频播放**：原视频 Range 流式播放（支持拖动进度条）、ffmpeg 转码播放（碎片化 MP4 流）、字幕轨道显示。
 - **翻译**：支持翻译片名、简介与分类名，内置 Google、微软、百度、有道以及兼容 OpenAI 协议的 AI 翻译。
@@ -37,9 +38,9 @@ atana/
 │       ├── model/           # GORM 数据模型
 │       ├── providers/       # 存储、刮削、字幕、翻译适配器
 │       ├── queue/           # asynq / 内存任务队列
-│       └── store/           # 数据库连接、迁移与演示种子数据
+│       └── store/           # 数据库连接与迁移
 ├── frontend/                # Vue 3 前端
-│   ├── public/              # favicon 与演示封面
+│   ├── public/              # 静态资源（favicon 等）
 │   └── src/
 │       ├── components/      # 布局、卡片、弹窗、播放器等公共组件
 │       ├── pages/           # 页面
@@ -75,7 +76,7 @@ go run .
 ```
 
 - 默认监听 `:8888`
-- 首次启动会自动迁移表结构并写入演示数据（SQLite 位于 `backend/data/atana.db`）
+- 首次启动会自动迁移表结构；首次访问页面时需初始化管理员账号（SQLite 位于 `backend/data/atana.db`）
 - 后端会托管 `./dist` 下的前端构建产物；若尚未构建前端，可先使用前端开发服务器访问
 
 ### 2. 启动前端开发服务器
@@ -97,14 +98,11 @@ npm run build
 
 将生成的 `frontend/dist` 复制为 `backend/dist` 后，直接访问 `http://127.0.0.1:8888` 即可使用单进程服务。Windows 可使用 `scripts/build-windows.ps1` 自动完成构建与合并。
 
-### 默认账号
+### 初始化管理员
 
-| 账号 | 密码 | 角色 | 说明 |
-| --- | --- | --- | --- |
-| `admin` | `admin123` | 管理员 | 全部权限 |
-| `demo` | `demo123` | 普通用户 | 仅可访问授权的“示例媒体库” |
+系统不内置任何演示账号与演示数据。空数据库首次访问页面时，登录页会自动进入“初始化管理员账号”流程，创建首个管理员并自动登录；初始化完成后可在“用户管理”中继续创建普通用户。
 
-> 生产环境请立即修改默认密码并更换 `ATANA_JWT_SECRET`；演示账号与演示影片仅在空数据库首次启动时写入。
+> 初始化完成后请妥善保管管理员密码，并更换 `ATANA_JWT_SECRET`。
 
 ## 配置说明
 
@@ -180,7 +178,7 @@ xPathScrapers:
         Name: //ul[@class="cast"]/li
 ```
 
-刮削采用“先搜索、后应用”的流程：在影片详情中点击“刮削”后先搜索，界面会展示候选结果（封面、标题、原名、年份、评分、简介），由用户选择合适的条目后再抓取完整详情并应用。TheMovieDB、TheTvDB 支持多结果选择，Stash YAML 刮削器按配置返回匹配项。刮削得到的标签会优先匹配已有分类的原始名或显示名，避免产生重复分类。
+刮削采用“先搜索、后应用”的流程：在影片详情中点击“刮削”后先搜索，界面会展示候选结果（封面、标题、原名、年份、评分、简介），由用户选择合适的条目后再抓取完整详情并应用。TheMovieDB、TheTvDB 支持多结果选择，Stash YAML 刮削器按配置返回匹配项。刮削得到的标签会优先匹配已有分类的原始名或显示名，避免产生重复分类。TheMovieDB 刮削还会读取 `belongs_to_collection`，自动将同一合集下的多部影片归入同一合集。
 
 扫描媒体库导入新影片时，会自动从文件名解析片名、年份（同时清理 `1080p`、`2160p`、`BluRay`、`x264` 等发布标记），并异步使用默认/媒体库刮削源刮削。自动刮削会按规范化后的标题（含原始标题）完全一致且年份不冲突来挑选候选，例如 `飞驰人生 (2019)` 只会匹配 2019 年的《飞驰人生》，不会误用《飞驰人生3》的结果；找不到可靠匹配时保持未刮削状态，可在详情中手动搜索选择。
 
@@ -279,16 +277,17 @@ bash scripts/deploy-nas.sh
 
 - 基础路径：`/api`
 - 认证方式：登录获取 JWT，请求头携带 `Authorization: Bearer <token>`；媒体流与字幕文件额外支持 `?token=<token>`
-- 公开接口：`GET /api/health`、`POST /api/auth/login`、`POST /api/auth/register`
+- 公开接口：`GET /api/health`、`GET /api/auth/setup-status`、`POST /api/auth/setup`、`POST /api/auth/login`、`POST /api/auth/register`
 - 错误响应：`{ "error": "错误信息" }`
 - 分页响应：`{ "items": [], "total": 0, "page": 1, "page_size": 24 }`
 
 | 分组 | 主要接口 |
 | --- | --- |
-| 认证 | `POST /api/auth/login`、`POST /api/auth/register`、`GET /api/auth/me` |
+| 认证 | `GET /api/auth/setup-status`、`POST /api/auth/setup`、`POST /api/auth/login`、`POST /api/auth/register`、`GET /api/auth/me` |
 | 概览 | `GET /api/stats`、`GET /api/meta/types` |
-| 影片 | `GET/POST /api/movies`、`GET/PUT/DELETE /api/movies/:id`、`POST /api/movies/:id/scrape`、`POST /api/movies/:id/translate`、`GET /api/movies/:id/stream` |
+| 影片 | `GET /api/movies`、`GET/PUT/DELETE /api/movies/:id`、`POST /api/movies/:id/scrape`、`POST /api/movies/:id/translate`、`GET /api/movies/:id/stream`（影片仅通过媒体库扫描自动入库） |
 | 字幕 | `GET /api/movies/:id/subtitles`、`POST /api/movies/:id/subtitles/search`、`POST /api/movies/:id/subtitles/download`、`DELETE /api/subtitles/:id`、`GET /api/subtitles/:id/file` |
+| 合集 | `GET /api/collections`、`GET /api/collections/:id`、`POST /api/collections/sync`（影片仅通过刮削合集元数据自动归类） |
 | 演员 / 分类 | `/api/actors`、`/api/categories`（含 `POST /api/categories/translate`） |
 | 媒体库 | `GET/POST /api/libraries`、`PUT/DELETE /api/libraries/:id`、`POST /api/libraries/:id/scan`、`GET /api/libraries/:id/scan/status`、`GET /api/libraries/:id/files` |
 | 存储 | `GET/POST /api/storages`、`PUT/DELETE /api/storages/:id`、`POST /api/storages/:id/test`、`GET /api/storages/:id/files` |
@@ -299,7 +298,7 @@ bash scripts/deploy-nas.sh
 
 ## 安全提示
 
-- 首次部署后请修改 `admin` / `demo` 的默认密码，删除演示账号或演示影片
+- 初始化管理员时请使用强密码，并在首次部署后更换 `ATANA_JWT_SECRET`
 - 务必修改 `ATANA_JWT_SECRET` 以及 `.env` 中的 MySQL 密码，不要将 `.env` 提交到版本库
 - 刮削、字幕、翻译服务的 API Key 等敏感配置保存在数据库中，请妥善保护 `data/` 目录与数据库
 - 如需暴露到公网，请在前面增加 HTTPS 反向代理并限制管理接口访问

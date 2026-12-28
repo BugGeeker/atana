@@ -82,6 +82,8 @@ const items = computed(() => {
   const base = [
     { to: '/dashboard', label: '概览', icon: 'dashboard' },
     { to: '/movies', label: '影片', icon: 'film' },
+    { to: '/series', label: '剧集', icon: 'monitor' },
+    { to: '/collections', label: '合集', icon: 'collection' },
     { to: '/actors', label: '演员', icon: 'users' },
     { to: '/categories', label: '分类', icon: 'tag' },
     { to: '/libraries', label: '媒体库', icon: 'layers' },

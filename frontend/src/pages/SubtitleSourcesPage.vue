@@ -1,15 +1,7 @@
 <template>
   <section class="page">
     <div class="page-head">
-      <div>
-        <h1>字幕源</h1>
-        <p>配置 Thunder（迅雷字幕）、Subtitle Cat 与自定义 JSON 字幕源，用于在线搜索并下载字幕</p>
-      </div>
       <div class="page-actions">
-        <button type="button" class="replica-btn" :disabled="loading" @click="load">
-          <Icon name="refresh" :size="14" />
-          刷新
-        </button>
         <button type="button" class="replica-btn primary" @click="openCreate">
           <Icon name="plus" :size="14" />
           添加字幕源

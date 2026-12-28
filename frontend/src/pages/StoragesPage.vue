@@ -1,15 +1,7 @@
 <template>
   <section class="page">
     <div class="page-head">
-      <div>
-        <h1>存储位置</h1>
-        <p>配置本地存储、SMB 共享、OpenList / Alist、阿里云盘、115 网盘与光鸭云盘等存储后端</p>
-      </div>
       <div class="page-actions">
-        <button type="button" class="replica-btn" :disabled="loading" @click="load">
-          <Icon name="refresh" :size="14" />
-          刷新
-        </button>
         <button type="button" class="replica-btn primary" @click="openCreate">
           <Icon name="plus" :size="14" />
           添加存储

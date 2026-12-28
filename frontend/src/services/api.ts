@@ -2,24 +2,38 @@ import { http } from './http'
 import type {
   Actor,
   Category,
+  Collection,
+  CollectionDetail,
   Health,
   Library,
   Movie,
+  MovieFacets,
   MovieInput,
   PageResult,
   ScanStatus,
   ScrapeCandidate,
   ScrapeSource,
+  Series,
+  SeriesDetail,
   Stats,
   StorageItem,
   Subtitle,
   SubtitleCandidate,
   SubtitleSource,
+  TaskList,
   TranslateProvider,
   User,
 } from '../types'
 
 export const authApi = {
+  async setupStatus() {
+    const { data } = await http.get<{ initialized: boolean }>('/api/auth/setup-status')
+    return data
+  },
+  async setup(payload: { username: string; password: string; display_name?: string }) {
+    const { data } = await http.post<{ token: string; user: User }>('/api/auth/setup', payload)
+    return data
+  },
   async login(payload: { username: string; password: string }) {
     const { data } = await http.post<{ token: string; user: User }>('/api/auth/login', payload)
     return data
@@ -47,6 +61,14 @@ export const systemApi = {
     const { data } = await http.get<Stats>('/api/stats')
     return data
   },
+  async tasks() {
+    const { data } = await http.get<TaskList>('/api/tasks')
+    return data
+  },
+  async clearTasks() {
+    const { data } = await http.post<{ removed: number }>('/api/tasks/clear')
+    return data
+  },
 }
 
 export const moviesApi = {
@@ -58,16 +80,27 @@ export const moviesApi = {
     const { data } = await http.get<Movie>(`/api/movies/${id}`)
     return data
   },
-  async create(input: MovieInput) {
-    const { data } = await http.post<Movie>('/api/movies', input)
+  async facets() {
+    const { data } = await http.get<MovieFacets>('/api/movies/facets')
+    return data
+  },
+  async setWatched(id: number, watched: boolean) {
+    const { data } = await http.post<Movie>(`/api/movies/${id}/watched`, { watched })
+    return data
+  },
+  async setFavorite(id: number, favorite: boolean) {
+    const { data } = await http.post<Movie>(`/api/movies/${id}/favorite`, { favorite })
     return data
   },
   async update(id: number, input: MovieInput) {
     const { data } = await http.put<Movie>(`/api/movies/${id}`, input)
     return data
   },
-  async remove(id: number) {
-    const { data } = await http.delete<{ deleted: boolean }>(`/api/movies/${id}`)
+  async remove(id: number, deleteFile = false) {
+    const { data } = await http.delete<{ deleted: boolean; file_deleted: boolean }>(
+      `/api/movies/${id}`,
+      { params: deleteFile ? { delete_file: 'true' } : undefined },
+    )
     return data
   },
   async scrapeSearch(id: number, payload: { source_id?: number; query?: string }) {
@@ -123,6 +156,58 @@ export const moviesApi = {
   },
   async deleteSubtitle(id: number) {
     const { data } = await http.delete<{ deleted: boolean }>(`/api/subtitles/${id}`)
+    return data
+  },
+}
+
+export const seriesApi = {
+  async list(params: Record<string, string | number>) {
+    const { data } = await http.get<PageResult<Series>>('/api/series', { params })
+    return data
+  },
+  async get(id: number) {
+    const { data } = await http.get<SeriesDetail>(`/api/series/${id}`)
+    return data
+  },
+  async scrape(
+    id: number,
+    payload: { source_id?: number; query?: string; candidate_id?: string } = {},
+  ) {
+    const { data } = await http.post<{ series: Series; provider: string; requeued: number }>(
+      `/api/series/${id}/scrape`,
+      payload,
+      { timeout: 60_000 },
+    )
+    return data
+  },
+  async remove(id: number, deleteFile = false) {
+    const { data } = await http.delete<{
+      deleted: boolean
+      episodes: number
+      files_deleted: number
+    }>(`/api/series/${id}`, { params: deleteFile ? { delete_file: 'true' } : undefined })
+    return data
+  },
+}
+
+export const collectionsApi = {
+  async list(query = '') {
+    const { data } = await http.get<{ items: Collection[]; total: number }>('/api/collections', {
+      params: query ? { query } : undefined,
+    })
+    return data
+  },
+  async get(id: number) {
+    const { data } = await http.get<CollectionDetail>(`/api/collections/${id}`)
+    return data
+  },
+  async sync() {
+    const { data } = await http.post<{
+      checked: number
+      updated: number
+      failed: number
+      message: string
+    }>('/api/collections/sync')
     return data
   },
 }
@@ -186,6 +271,7 @@ export const librariesApi = {
     storage_id: number
     root_path: string
     scrape_source_id: number
+    media_type: 'movie' | 'tv'
   }) {
     const { data } = await http.post<Library>('/api/libraries', payload)
     return data
@@ -198,6 +284,7 @@ export const librariesApi = {
       storage_id: number
       root_path: string
       scrape_source_id: number
+      media_type: 'movie' | 'tv'
     },
   ) {
     const { data } = await http.put<Library>(`/api/libraries/${id}`, payload)
@@ -208,7 +295,9 @@ export const librariesApi = {
     return data
   },
   async scan(id: number) {
-    const { data } = await http.post<{ task_id: string; status: string }>(`/api/libraries/${id}/scan`)
+    const { data } = await http.post<{ task_id: string; status: string }>(
+      `/api/libraries/${id}/scan`,
+    )
     return data
   },
   async scanStatus(id: number) {
@@ -226,7 +315,12 @@ export const storagesApi = {
     }>('/api/storages')
     return data
   },
-  async create(payload: { name: string; type: string; config: Record<string, string>; enabled: boolean }) {
+  async create(payload: {
+    name: string
+    type: string
+    config: Record<string, string>
+    enabled: boolean
+  }) {
     const { data } = await http.post<StorageItem>('/api/storages', payload)
     return data
   },
@@ -249,9 +343,7 @@ export const storagesApi = {
 
 export const scrapeSourcesApi = {
   async list() {
-    const { data } = await http.get<{ items: ScrapeSource[]; total: number }>(
-      '/api/scrape-sources',
-    )
+    const { data } = await http.get<{ items: ScrapeSource[]; total: number }>('/api/scrape-sources')
     return data
   },
   async create(payload: Omit<ScrapeSource, 'id' | 'created_at'>) {
@@ -281,7 +373,12 @@ export const subtitleSourcesApi = {
     )
     return data
   },
-  async create(payload: { name: string; type: string; config: Record<string, string>; enabled: boolean }) {
+  async create(payload: {
+    name: string
+    type: string
+    config: Record<string, string>
+    enabled: boolean
+  }) {
     const { data } = await http.post<SubtitleSource>('/api/subtitle-sources', payload)
     return data
   },
@@ -311,7 +408,12 @@ export const translateProvidersApi = {
     )
     return data
   },
-  async create(payload: { name: string; type: string; config: Record<string, string>; enabled: boolean }) {
+  async create(payload: {
+    name: string
+    type: string
+    config: Record<string, string>
+    enabled: boolean
+  }) {
     const { data } = await http.post<TranslateProvider>('/api/translate-providers', payload)
     return data
   },

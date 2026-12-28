@@ -2,11 +2,13 @@ package api
 
 import (
 	"context"
+	"crypto/md5"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -19,6 +21,7 @@ import (
 	"github.com/cloudwego/hertz/pkg/common/utils"
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 type actorDTO struct {
@@ -40,11 +43,12 @@ type categoryDTO struct {
 
 type movieDTO struct {
 	model.Movie
-	LibraryName string           `json:"library_name"`
-	Actors      []actorDTO       `json:"actors"`
-	Categories  []categoryDTO    `json:"categories"`
-	Subtitles   []model.Subtitle `json:"subtitles,omitempty"`
-	HasFile     bool             `json:"has_file"`
+	LibraryName    string           `json:"library_name"`
+	CollectionName string           `json:"collection_name"`
+	Actors         []actorDTO       `json:"actors"`
+	Categories     []categoryDTO    `json:"categories"`
+	Subtitles      []model.Subtitle `json:"subtitles,omitempty"`
+	HasFile        bool             `json:"has_file"`
 }
 
 func (s *Server) buildMovieDTO(movie model.Movie, withSubtitles bool) movieDTO {
@@ -56,6 +60,12 @@ func (s *Server) buildMovieDTO(movie model.Movie, withSubtitles bool) movieDTO {
 	var library model.Library
 	if err := s.db.Select("name").First(&library, movie.LibraryID).Error; err == nil {
 		dto.LibraryName = library.Name
+	}
+	if movie.CollectionID != 0 {
+		var collection model.Collection
+		if err := s.db.Select("name").First(&collection, movie.CollectionID).Error; err == nil {
+			dto.CollectionName = collection.Name
+		}
 	}
 	var links []model.MovieActor
 	s.db.Where("movie_id = ?", movie.ID).Order("`order` ASC, id ASC").Find(&links)
@@ -81,6 +91,10 @@ func (s *Server) buildMovieDTO(movie model.Movie, withSubtitles bool) movieDTO {
 				Job:          link.Job,
 			})
 		}
+		// 演职人员排序：导演优先，演员其次，其余职位排末尾，同组内保持原有顺序。
+		sort.SliceStable(dto.Actors, func(i, j int) bool {
+			return actorJobRank(dto.Actors[i].Job) < actorJobRank(dto.Actors[j].Job)
+		})
 	}
 	var categories []model.Category
 	s.db.Raw("SELECT c.* FROM categories c INNER JOIN movie_categories mc ON mc.category_id = c.id WHERE mc.movie_id = ? ORDER BY c.id ASC", movie.ID).Scan(&categories)
@@ -101,6 +115,18 @@ func (s *Server) buildMovieDTO(movie model.Movie, withSubtitles bool) movieDTO {
 		dto.Subtitles = subtitles
 	}
 	return dto
+}
+
+// actorJobRank 返回演职人员职位排序权重，数值越小越靠前。
+func actorJobRank(job string) int {
+	switch strings.TrimSpace(job) {
+	case "导演":
+		return 0
+	case "演员", "":
+		return 1
+	default:
+		return 2
+	}
 }
 
 func (s *Server) movieAccessible(user *model.User, movie *model.Movie) bool {
@@ -127,6 +153,14 @@ func (s *Server) listMovies(c *app.RequestContext) {
 		}
 		query = query.Where("library_id = ?", libraryID)
 	}
+	// 默认只列出影片，剧集单集在「剧集」页面按剧集聚合展示。
+	switch strings.ToLower(strings.TrimSpace(c.Query("media_type"))) {
+	case "tv", "episode":
+		query = query.Where("media_type = ?", "tv")
+	case "all":
+	default:
+		query = query.Where("media_type <> ?", "tv")
+	}
 	if keyword := strings.TrimSpace(c.Query("query")); keyword != "" {
 		like := "%" + keyword + "%"
 		query = query.Where("title LIKE ? OR original_title LIKE ? OR code LIKE ?", like, like, like)
@@ -139,6 +173,9 @@ func (s *Server) listMovies(c *app.RequestContext) {
 		sub := s.db.Model(&model.MovieActor{}).Select("movie_id").Where("actor_id = ?", actorID)
 		query = query.Where("id IN (?)", sub)
 	}
+	if collectionID := queryUint(c, "collection_id"); collectionID > 0 {
+		query = query.Where("collection_id = ?", collectionID)
+	}
 	if country := strings.TrimSpace(c.Query("country")); country != "" {
 		query = query.Where("country = ?", country)
 	}
@@ -147,6 +184,30 @@ func (s *Server) listMovies(c *app.RequestContext) {
 		query = query.Where("scrape_source_id IS NOT NULL AND scrape_source_id <> ''")
 	case "no", "false", "0":
 		query = query.Where("scrape_source_id IS NULL OR scrape_source_id = ''")
+	}
+	if resolution := strings.TrimSpace(c.Query("resolution")); resolution != "" {
+		query = query.Where("resolution = ?", resolution)
+	}
+	if videoRange := strings.TrimSpace(c.Query("video_range")); videoRange != "" {
+		query = query.Where("video_range = ?", videoRange)
+	}
+	if audioSpec := strings.TrimSpace(c.Query("audio_spec")); audioSpec != "" {
+		query = query.Where("audio_spec = ?", audioSpec)
+	}
+	if year := strings.TrimSpace(c.Query("year")); year != "" {
+		query = query.Where("release_date LIKE ?", year+"%")
+	}
+	switch strings.ToLower(strings.TrimSpace(c.Query("watched"))) {
+	case "yes", "true", "1":
+		query = query.Where("watched = ?", true)
+	case "no", "false", "0":
+		query = query.Where("watched = ?", false)
+	}
+	switch strings.ToLower(strings.TrimSpace(c.Query("favorite"))) {
+	case "yes", "true", "1":
+		query = query.Where("favorite = ?", true)
+	case "no", "false", "0":
+		query = query.Where("favorite = ?", false)
 	}
 
 	sortField := "created_at"
@@ -190,6 +251,43 @@ func (s *Server) listMovies(c *app.RequestContext) {
 	ok(c, utils.H{"items": items, "total": total, "page": page, "page_size": pageSize})
 }
 
+// movieFacets 返回当前用户可见影片中出现过的国家与发行年份，供筛选面板生成选项。
+func (s *Server) movieFacets(c *app.RequestContext) {
+	user := currentUser(c)
+	ids, all := s.accessibleLibraryIDs(user)
+	if !all && len(ids) == 0 {
+		ok(c, utils.H{"countries": []string{}, "years": []string{}})
+		return
+	}
+	scope := func() *gorm.DB {
+		query := s.db.Model(&model.Movie{}).Where("media_type <> ?", "tv")
+		if !all {
+			query = query.Where("library_id IN ?", ids)
+		}
+		return query
+	}
+	countries := make([]string, 0)
+	scope().Where("country <> ''").Distinct().Order("country ASC").Pluck("country", &countries)
+	var dates []string
+	scope().Where("release_date <> ''").Distinct().Pluck("release_date", &dates)
+	yearSet := map[string]bool{}
+	for _, date := range dates {
+		if len(date) < 4 {
+			continue
+		}
+		year := date[:4]
+		if value, err := strconv.Atoi(year); err == nil && value >= 1800 && value <= 2200 {
+			yearSet[year] = true
+		}
+	}
+	years := make([]string, 0, len(yearSet))
+	for year := range yearSet {
+		years = append(years, year)
+	}
+	sort.Sort(sort.Reverse(sort.StringSlice(years)))
+	ok(c, utils.H{"countries": countries, "years": years})
+}
+
 func (s *Server) getMovie(c *app.RequestContext) {
 	id, err := paramID(c)
 	if err != nil {
@@ -206,6 +304,53 @@ func (s *Server) getMovie(c *app.RequestContext) {
 		return
 	}
 	ok(c, s.buildMovieDTO(movie, true))
+}
+
+// setMovieFlag 切换影片的布尔状态字段（已观看 / 收藏），供两个轻量接口复用。
+func (s *Server) setMovieFlag(c *app.RequestContext, field string) {
+	user := currentUser(c)
+	id, err := paramID(c)
+	if err != nil {
+		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	var movie model.Movie
+	if err := s.db.First(&movie, id).Error; err != nil {
+		fail(c, consts.StatusNotFound, "影片不存在")
+		return
+	}
+	if !s.movieAccessible(user, &movie) {
+		fail(c, consts.StatusForbidden, "无权修改该影片")
+		return
+	}
+	var req map[string]*bool
+	if err := bindJSON(c, &req); err != nil {
+		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	value, exists := req[field]
+	if !exists || value == nil {
+		fail(c, consts.StatusBadRequest, "缺少参数: "+field)
+		return
+	}
+	if err := s.db.Model(&movie).Update(field, *value).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "保存影片状态失败: "+err.Error())
+		return
+	}
+	if field == "watched" {
+		movie.Watched = *value
+	} else {
+		movie.Favorite = *value
+	}
+	ok(c, s.buildMovieDTO(movie, true))
+}
+
+func (s *Server) setMovieWatched(c *app.RequestContext) {
+	s.setMovieFlag(c, "watched")
+}
+
+func (s *Server) setMovieFavorite(c *app.RequestContext) {
+	s.setMovieFlag(c, "favorite")
 }
 
 type movieActorInput struct {
@@ -360,42 +505,6 @@ func (s *Server) replaceMovieActors(movieID uint, inputs []movieActorInput) erro
 	return nil
 }
 
-func (s *Server) createMovie(c *app.RequestContext) {
-	if _, allowed := requireAdmin(c); !allowed {
-		return
-	}
-	var input movieInput
-	if err := bindJSON(c, &input); err != nil {
-		fail(c, consts.StatusBadRequest, err.Error())
-		return
-	}
-	if strings.TrimSpace(input.Title) == "" {
-		fail(c, consts.StatusBadRequest, "片名不能为空")
-		return
-	}
-	var library model.Library
-	if input.LibraryID == 0 {
-		fail(c, consts.StatusBadRequest, "请选择所属媒体库")
-		return
-	}
-	if err := s.db.First(&library, input.LibraryID).Error; err != nil {
-		fail(c, consts.StatusBadRequest, "所属媒体库不存在")
-		return
-	}
-	var movie model.Movie
-	if err := s.applyMovieInput(&movie, input); err != nil {
-		fail(c, consts.StatusBadRequest, err.Error())
-		return
-	}
-	if err := s.db.Create(&movie).Error; err != nil {
-		fail(c, consts.StatusInternalServerError, "创建影片失败: "+err.Error())
-		return
-	}
-	_ = s.replaceMovieCategories(movie.ID, input.CategoryIDs, input.CategoryNames)
-	_ = s.replaceMovieActors(movie.ID, input.Actors)
-	ok(c, s.buildMovieDTO(movie, true))
-}
-
 func (s *Server) updateMovie(c *app.RequestContext) {
 	if _, allowed := requireAdmin(c); !allowed {
 		return
@@ -439,6 +548,55 @@ func (s *Server) updateMovie(c *app.RequestContext) {
 	ok(c, s.buildMovieDTO(movie, true))
 }
 
+// removedFilePathHash 生成媒体库内文件路径的哈希，用于已移除文件表的唯一约束。
+func removedFilePathHash(libraryID uint, filePath string) string {
+	return fmt.Sprintf("%x", md5.Sum([]byte(strconv.FormatUint(uint64(libraryID), 10)+":"+filePath)))
+}
+
+// recordRemovedFile 记录从媒体库移除但保留在存储中的文件，扫描时据此跳过。
+func (s *Server) recordRemovedFile(libraryID uint, filePath string) {
+	record := model.RemovedFile{LibraryID: libraryID, FilePath: filePath}
+	record.PathHash = removedFilePathHash(libraryID, filePath)
+	s.db.Where("path_hash = ?", record.PathHash).FirstOrCreate(&record)
+}
+
+// deleteMovieFile 通过媒体库绑定的存储删除影片的视频文件。
+func (s *Server) deleteMovieFile(movie *model.Movie) error {
+	var library model.Library
+	if err := s.db.First(&library, movie.LibraryID).Error; err != nil {
+		return fmt.Errorf("影片所属媒体库不存在")
+	}
+	adapter, err := s.loadAdapterForLibrary(&library)
+	if err != nil {
+		return err
+	}
+	deleter, ok := adapter.(providers.StorageFileDeleter)
+	if !ok {
+		return fmt.Errorf("当前存储类型不支持删除文件，请手动删除")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := deleter.Delete(ctx, movie.FilePath); err != nil {
+		return fmt.Errorf("删除视频文件失败: %w", err)
+	}
+	return nil
+}
+
+// deleteMovieRecords 删除影片及其关联的字幕、演员、分类关系与字幕文件，供删除影片与扫描清理复用。
+func (s *Server) deleteMovieRecords(movie *model.Movie) {
+	var subtitles []model.Subtitle
+	s.db.Where("movie_id = ?", movie.ID).Find(&subtitles)
+	for _, subtitle := range subtitles {
+		if subtitle.FilePath != "" {
+			_ = os.Remove(subtitle.FilePath)
+		}
+	}
+	s.db.Where("movie_id = ?", movie.ID).Delete(&model.Subtitle{})
+	s.db.Where("movie_id = ?", movie.ID).Delete(&model.MovieActor{})
+	s.db.Where("movie_id = ?", movie.ID).Delete(&model.MovieCategory{})
+	s.db.Delete(movie)
+}
+
 func (s *Server) deleteMovie(c *app.RequestContext) {
 	if _, allowed := requireAdmin(c); !allowed {
 		return
@@ -453,23 +611,44 @@ func (s *Server) deleteMovie(c *app.RequestContext) {
 		fail(c, consts.StatusNotFound, "影片不存在")
 		return
 	}
-	var subtitles []model.Subtitle
-	s.db.Where("movie_id = ?", id).Find(&subtitles)
-	for _, subtitle := range subtitles {
-		if subtitle.FilePath != "" {
-			_ = os.Remove(subtitle.FilePath)
+	// delete_file 为 true 时连同视频文件一起删除，否则仅从媒体库移除并保留文件。
+	deleteFile := false
+	switch strings.ToLower(strings.TrimSpace(c.Query("delete_file"))) {
+	case "true", "1", "yes":
+		deleteFile = true
+	}
+	filePath := strings.TrimSpace(movie.FilePath)
+	fileDeleted := false
+	if deleteFile && filePath != "" {
+		if err := s.deleteMovieFile(&movie); err != nil {
+			fail(c, consts.StatusBadGateway, err.Error())
+			return
+		}
+		fileDeleted = true
+	}
+	if filePath != "" {
+		if fileDeleted {
+			s.db.Where("path_hash = ?", removedFilePathHash(movie.LibraryID, filePath)).Delete(&model.RemovedFile{})
+		} else {
+			// 仅从媒体库移除时记录排除项，防止下次扫描媒体库时重新导入。
+			s.recordRemovedFile(movie.LibraryID, filePath)
 		}
 	}
-	s.db.Where("movie_id = ?", id).Delete(&model.Subtitle{})
-	s.db.Where("movie_id = ?", id).Delete(&model.MovieActor{})
-	s.db.Where("movie_id = ?", id).Delete(&model.MovieCategory{})
-	s.db.Delete(&movie)
-	ok(c, utils.H{"deleted": true})
+	s.deleteMovieRecords(&movie)
+	ok(c, utils.H{"deleted": true, "file_deleted": fileDeleted})
 }
 
 // ---------- 刮削 ----------
 
 func (s *Server) pickScrapeSource(movie *model.Movie, sourceID uint) (*model.ScrapeSource, error) {
+	if movie == nil {
+		return s.pickScrapeSourceForLibrary(0, sourceID)
+	}
+	return s.pickScrapeSourceForLibrary(movie.LibraryID, sourceID)
+}
+
+// pickScrapeSourceForLibrary 按指定源、媒体库默认源或启用优先级选择刮削源。
+func (s *Server) pickScrapeSourceForLibrary(libraryID uint, sourceID uint) (*model.ScrapeSource, error) {
 	var source model.ScrapeSource
 	if sourceID != 0 {
 		if err := s.db.First(&source, sourceID).Error; err != nil {
@@ -477,9 +656,9 @@ func (s *Server) pickScrapeSource(movie *model.Movie, sourceID uint) (*model.Scr
 		}
 		return &source, nil
 	}
-	if movie != nil {
+	if libraryID != 0 {
 		var library model.Library
-		if err := s.db.First(&library, movie.LibraryID).Error; err == nil && library.ScrapeSourceID != 0 {
+		if err := s.db.First(&library, libraryID).Error; err == nil && library.ScrapeSourceID != 0 {
 			if err := s.db.First(&source, library.ScrapeSourceID).Error; err == nil {
 				return &source, nil
 			}
@@ -502,6 +681,12 @@ func buildScrapeQuery(movie *model.Movie, override string) providers.ScrapeQuery
 	}
 	if strings.TrimSpace(override) != "" {
 		query.Title = strings.TrimSpace(override)
+	}
+	// 剧集单集使用电视剧接口，并带上季集号以获取单集详情。
+	if movie.MediaType == "tv" {
+		query.MediaType = "tv"
+		query.Season = movie.SeasonNumber
+		query.Episode = movie.EpisodeNumber
 	}
 	return query
 }
@@ -604,6 +789,15 @@ func (s *Server) scrapeMovie(c *app.RequestContext) {
 		fail(c, consts.StatusBadGateway, err.Error())
 		return
 	}
+	// 剧集单集的刮削结果需要同步写入所属剧集与季记录。
+	if movie.MediaType == "tv" {
+		if err := s.applyEpisodeScrapeResult(&movie, source, result); err != nil {
+			fail(c, consts.StatusInternalServerError, err.Error())
+			return
+		}
+		ok(c, utils.H{"movie": s.buildMovieDTO(movie, true), "provider": source.Name})
+		return
+	}
 	if err := s.applyScrapeResult(&movie, source, result); err != nil {
 		fail(c, consts.StatusInternalServerError, err.Error())
 		return
@@ -652,6 +846,17 @@ func (s *Server) applyScrapeResult(movie *model.Movie, source *model.ScrapeSourc
 		movie.ScrapeSourceID = fmt.Sprintf("%s:%d", source.Type, movie.ID)
 	}
 	movie.ScrapeSourceURL = result.SourceURL
+	if strings.TrimSpace(result.CollectionName) != "" {
+		collection, err := s.findOrCreateCollection(source.Type, result)
+		if err != nil {
+			return fmt.Errorf("保存合集失败: %w", err)
+		}
+		if collection != nil {
+			movie.CollectionID = collection.ID
+		}
+	} else if source.Type == "tmdb" {
+		movie.CollectionID = 0
+	}
 	if err := s.db.Save(movie).Error; err != nil {
 		return fmt.Errorf("保存刮削结果失败: %w", err)
 	}

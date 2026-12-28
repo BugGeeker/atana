@@ -1,33 +1,20 @@
 <template>
   <section class="page">
-    <div class="page-head">
-      <div>
-        <h1>影片库</h1>
-        <p>浏览、筛选并管理已收录的影片，支持刮削、翻译、字幕与播放</p>
-      </div>
-      <div class="page-actions">
-        <button type="button" class="replica-btn" :disabled="loading" @click="load">
-          <Icon name="refresh" :size="14" />
-          刷新
-        </button>
-        <button v-if="auth.isAdmin" type="button" class="replica-btn primary" @click="openCreate">
-          <Icon name="plus" :size="14" />
-          添加影片
-        </button>
-      </div>
-    </div>
-
     <div class="toolbar">
       <button
+        ref="filterBtnRef"
         type="button"
         class="tool"
         :class="{ on: filterCount > 0 || filterOpen }"
-        @click="filterOpen = true"
+        @click="filterOpen = !filterOpen"
       >
         <Icon name="filter" :size="14" />
-        筛选 / 排序
+        筛选
         <b v-if="filterCount">{{ filterCount }}</b>
+        <Icon name="chevronDown" :size="13" />
       </button>
+
+      <MovieSortMenu :sort="sort" :order="order" @update="updateSort" />
 
       <div v-if="activeChips.length" class="chips">
         <button
@@ -48,8 +35,20 @@
         <span v-if="filters.query" class="result">
           搜索「{{ filters.query }}」· <b>{{ total }}</b> 个结果
         </span>
-        <span v-else class="result">共 <b>{{ total }}</b> 部影片</span>
+        <span v-else class="result"
+          >共 <b>{{ total }}</b> 部影片</span
+        >
       </div>
+
+      <MovieFilterPanel
+        ref="filterPanelRef"
+        :open="filterOpen"
+        :filters="filters"
+        :categories="categories"
+        :countries="facets.countries"
+        :years="facets.years"
+        @update="updateFilter"
+      />
     </div>
 
     <div v-if="loading" class="loading-state">
@@ -102,25 +101,11 @@
     <div v-else class="empty-state">
       <span><Icon name="search" :size="26" /></span>
       <h3>没有符合条件的影片</h3>
-      <p>尝试调整搜索关键词或清空筛选条件{{ auth.isAdmin ? '，也可以手动添加影片' : '' }}。</p>
+      <p>尝试调整搜索关键词或清空筛选条件。</p>
       <div class="empty-actions">
         <button type="button" class="replica-btn" @click="resetAll">清空条件</button>
-        <button v-if="auth.isAdmin" type="button" class="replica-btn primary" @click="openCreate">
-          <Icon name="plus" :size="14" />
-          添加影片
-        </button>
       </div>
     </div>
-
-    <FilterDialog
-      :open="filterOpen"
-      :filters="filters"
-      :libraries="libraries"
-      :categories="categories"
-      :actors="actors"
-      @close="filterOpen = false"
-      @apply="applyFilters"
-    />
 
     <MovieFormDialog
       :open="formOpen"
@@ -141,17 +126,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import FilterDialog from '../components/FilterDialog.vue'
 import Icon from '../components/Icon.vue'
 import MovieCard from '../components/MovieCard.vue'
+import MovieFilterPanel from '../components/MovieFilterPanel.vue'
 import MovieFormDialog from '../components/MovieFormDialog.vue'
+import MovieSortMenu from '../components/MovieSortMenu.vue'
 import PlayerDialog from '../components/PlayerDialog.vue'
-import { actorsApi, categoriesApi, librariesApi, moviesApi } from '../services/api'
+import { categoriesApi, librariesApi, moviesApi } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
-import type { Actor, Category, Library, Movie, MovieFilters } from '../types'
+import type { Category, Library, Movie, MovieFilters } from '../types'
 
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -165,33 +151,41 @@ const loading = ref(true)
 const error = ref('')
 const libraries = ref<Library[]>([])
 const categories = ref<Category[]>([])
-const actors = ref<Actor[]>([])
+const facets = reactive({ countries: [] as string[], years: [] as string[] })
 const filterOpen = ref(false)
 const formOpen = ref(false)
 const editingMovie = ref<Movie | null>(null)
 const playerMovie = ref<Movie | null>(null)
 const playerMode = ref<'direct' | 'transcode'>('direct')
+const sort = ref('added')
+const order = ref<'asc' | 'desc'>('desc')
+const filterBtnRef = ref<HTMLButtonElement | null>(null)
+const filterPanelRef = ref<InstanceType<typeof MovieFilterPanel> | null>(null)
 
 const filters = reactive<MovieFilters>({
   query: '',
-  library_id: 0,
   category_id: 0,
-  actor_id: 0,
+  resolution: '',
+  video_range: '',
+  audio_spec: '',
   country: '',
-  scraped: '',
-  sort: 'added',
-  order: 'desc',
+  year: '',
+  watched: '',
+  favorite: '',
 })
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 
 const filterCount = computed(() => {
   let count = 0
-  if (filters.library_id) count++
   if (filters.category_id) count++
-  if (filters.actor_id) count++
-  if (filters.country.trim()) count++
-  if (filters.scraped) count++
+  if (filters.resolution) count++
+  if (filters.video_range) count++
+  if (filters.audio_spec) count++
+  if (filters.country) count++
+  if (filters.year) count++
+  if (filters.watched) count++
+  if (filters.favorite) count++
   return count
 })
 
@@ -204,31 +198,42 @@ interface FilterChip {
 const activeChips = computed<FilterChip[]>(() => {
   const chips: FilterChip[] = []
   if (filters.query) chips.push({ key: 'query', label: `搜索：${filters.query}`, icon: 'search' })
-  if (filters.library_id) {
-    const library = libraries.value.find((item) => item.id === filters.library_id)
-    chips.push({ key: 'library_id', label: `媒体库：${library?.name ?? filters.library_id}`, icon: 'layers' })
-  }
   if (filters.category_id) {
     const category = categories.value.find((item) => item.id === filters.category_id)
     chips.push({
       key: 'category_id',
-      label: `分类：${category ? category.display_name || category.raw_name : filters.category_id}`,
+      label: `类型：${category ? category.display_name || category.raw_name : filters.category_id}`,
       icon: 'tag',
     })
   }
-  if (filters.actor_id) {
-    const actor = actors.value.find((item) => item.id === filters.actor_id)
+  if (filters.resolution) {
+    chips.push({ key: 'resolution', label: `分辨率：${filters.resolution}`, icon: 'monitor' })
+  }
+  if (filters.video_range) {
+    chips.push({ key: 'video_range', label: `动态范围：${filters.video_range}`, icon: 'sparkles' })
+  }
+  if (filters.audio_spec) {
+    chips.push({ key: 'audio_spec', label: `音频：${filters.audio_spec}`, icon: 'wave' })
+  }
+  if (filters.country) {
+    chips.push({ key: 'country', label: `国家：${filters.country}`, icon: 'globe' })
+  }
+  if (filters.year) {
+    chips.push({ key: 'year', label: `年份：${filters.year}`, icon: 'calendar' })
+  }
+  if (filters.watched) {
     chips.push({
-      key: 'actor_id',
-      label: `演员：${actor ? actor.name_cn || actor.name_original : filters.actor_id}`,
-      icon: 'users',
+      key: 'watched',
+      label: filters.watched === 'yes' ? '已观看' : '未观看',
+      icon: 'eye',
     })
   }
-  if (filters.country.trim()) {
-    chips.push({ key: 'country', label: `国家：${filters.country.trim()}`, icon: 'globe' })
-  }
-  if (filters.scraped) {
-    chips.push({ key: 'scraped', label: filters.scraped === 'yes' ? '已刮削' : '未刮削', icon: 'sparkles' })
+  if (filters.favorite) {
+    chips.push({
+      key: 'favorite',
+      label: filters.favorite === 'yes' ? '已收藏' : '未收藏',
+      icon: 'heart',
+    })
   }
   return chips
 })
@@ -240,14 +245,15 @@ function syncQueryFromRoute() {
 
 async function loadOptions() {
   try {
-    const [libraryResult, categoryResult, actorResult] = await Promise.all([
+    const [libraryResult, categoryResult, facetResult] = await Promise.all([
       librariesApi.list(),
       categoriesApi.list(),
-      actorsApi.list(),
+      moviesApi.facets(),
     ])
     libraries.value = libraryResult.items
     categories.value = categoryResult.items
-    actors.value = actorResult.items
+    facets.countries = facetResult.countries
+    facets.years = facetResult.years
   } catch {
     // 筛选选项加载失败不影响主列表展示
   }
@@ -260,15 +266,18 @@ async function load() {
     const params: Record<string, string | number> = {
       page: page.value,
       page_size: pageSize,
-      sort: filters.sort,
-      order: filters.order,
+      sort: sort.value,
+      order: order.value,
     }
     if (filters.query.trim()) params.query = filters.query.trim()
-    if (filters.library_id) params.library_id = filters.library_id
     if (filters.category_id) params.category_id = filters.category_id
-    if (filters.actor_id) params.actor_id = filters.actor_id
+    if (filters.resolution) params.resolution = filters.resolution
+    if (filters.video_range) params.video_range = filters.video_range
+    if (filters.audio_spec) params.audio_spec = filters.audio_spec
     if (filters.country.trim()) params.country = filters.country.trim()
-    if (filters.scraped) params.scraped = filters.scraped
+    if (filters.year) params.year = filters.year
+    if (filters.watched) params.watched = filters.watched
+    if (filters.favorite) params.favorite = filters.favorite
     const result = await moviesApi.list(params)
     items.value = result.items
     total.value = result.total
@@ -293,17 +302,49 @@ watch(
   },
 )
 
-function applyFilters(next: MovieFilters) {
-  Object.assign(filters, next)
+function updateFilter(key: keyof MovieFilters, value: string | number) {
+  Object.assign(filters, { [key]: value })
+  page.value = 1
+  void load()
+}
+
+function updateSort(key: 'sort' | 'order', value: string) {
+  if (key === 'sort') sort.value = value
+  else order.value = value === 'asc' ? 'asc' : 'desc'
   page.value = 1
   void load()
 }
 
 function removeChip(key: keyof MovieFilters) {
-  if (key === 'query') filters.query = ''
-  else if (key === 'library_id' || key === 'category_id' || key === 'actor_id') filters[key] = 0
-  else if (key === 'country') filters.country = ''
-  else if (key === 'scraped') filters.scraped = ''
+  switch (key) {
+    case 'query':
+      filters.query = ''
+      break
+    case 'category_id':
+      filters.category_id = 0
+      break
+    case 'resolution':
+      filters.resolution = ''
+      break
+    case 'video_range':
+      filters.video_range = ''
+      break
+    case 'audio_spec':
+      filters.audio_spec = ''
+      break
+    case 'country':
+      filters.country = ''
+      break
+    case 'year':
+      filters.year = ''
+      break
+    case 'watched':
+      filters.watched = ''
+      break
+    case 'favorite':
+      filters.favorite = ''
+      break
+  }
   page.value = 1
   void load()
 }
@@ -311,14 +352,17 @@ function removeChip(key: keyof MovieFilters) {
 function resetAll() {
   Object.assign(filters, {
     query: '',
-    library_id: 0,
     category_id: 0,
-    actor_id: 0,
+    resolution: '',
+    video_range: '',
+    audio_spec: '',
     country: '',
-    scraped: '',
-    sort: 'added',
-    order: 'desc',
+    year: '',
+    watched: '',
+    favorite: '',
   } satisfies MovieFilters)
+  sort.value = 'added'
+  order.value = 'desc'
   page.value = 1
   void load()
 }
@@ -328,11 +372,6 @@ function goPage(target: number) {
   page.value = target
   void load()
   window.scrollTo({ top: 0, behavior: 'smooth' })
-}
-
-function openCreate() {
-  editingMovie.value = null
-  formOpen.value = true
 }
 
 function openEdit(movie: Movie) {
@@ -346,9 +385,8 @@ function closeForm() {
 }
 
 async function onSaved() {
-  const wasEditing = Boolean(editingMovie.value)
   closeForm()
-  ui.pushToast(wasEditing ? '影片已更新' : '影片已创建')
+  ui.pushToast('影片已更新')
   await loadOptions()
   await load()
 }
@@ -364,9 +402,29 @@ async function openPlayer(movie: Movie, mode: 'direct' | 'transcode' = 'direct')
   }
 }
 
+function onDocumentMouseDown(event: MouseEvent) {
+  if (!filterOpen.value) return
+  const target = event.target as Node | null
+  if (!target) return
+  if (filterBtnRef.value?.contains(target)) return
+  if (filterPanelRef.value?.$el?.contains(target)) return
+  filterOpen.value = false
+}
+
+function onDocumentKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') filterOpen.value = false
+}
+
 onMounted(async () => {
+  document.addEventListener('mousedown', onDocumentMouseDown)
+  document.addEventListener('keydown', onDocumentKeydown)
   syncQueryFromRoute()
   await Promise.all([loadOptions(), load()])
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', onDocumentMouseDown)
+  document.removeEventListener('keydown', onDocumentKeydown)
 })
 </script>
 

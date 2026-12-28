@@ -6,7 +6,10 @@
       <AppHeader />
       <div class="atana-layout">
         <AppSidebar />
-        <main class="atana-main" :class="{ 'atana-main-detail': isMovieDetail }">
+        <main
+          class="atana-main"
+          :class="{ 'atana-main-detail': isDetailPage, 'atana-main-wide': isMovies }"
+        >
           <RouterView />
         </main>
       </div>
@@ -39,7 +42,14 @@ const ui = useUiStore()
 const toastPopover = ref<HTMLElement | null>(null)
 
 const blank = computed(() => route.meta.blank === true)
-const isMovieDetail = computed(() => route.name === 'movie-detail')
+const isDetailPage = computed(
+  () =>
+    route.name === 'movie-detail' ||
+    route.name === 'episode-detail' ||
+    route.name === 'collection-detail' ||
+    route.name === 'series-detail',
+)
+const isMovies = computed(() => route.name === 'movies')
 
 watch(
   () => ui.toast,
@@ -92,6 +102,10 @@ watch(
   max-width: none;
   margin: 0;
   padding: 0;
+}
+
+.atana-main.atana-main-wide {
+  max-width: none;
 }
 
 .atana-app > .toast-popover {

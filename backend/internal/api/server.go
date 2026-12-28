@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 
 	"atana/internal/auth"
 	"atana/internal/cache"
@@ -22,14 +23,19 @@ import (
 )
 
 type Server struct {
-	cfg   *config.Config
-	db    *store.DB
-	cache cache.Cache
-	queue queue.Queue
+	cfg            *config.Config
+	db             *store.DB
+	cache          cache.Cache
+	queue          queue.Queue
+	setupMu        sync.Mutex
+	collectionMu   sync.Mutex
+	seriesMu       sync.Mutex
+	libraryWatcher *libraryWatcher
+	tasks          *taskRegistry
 }
 
 func New(cfg *config.Config, db *store.DB, c cache.Cache, q queue.Queue) *Server {
-	return &Server{cfg: cfg, db: db, cache: c, queue: q}
+	return &Server{cfg: cfg, db: db, cache: c, queue: q, tasks: newTaskRegistry()}
 }
 
 func adapt(handler func(*app.RequestContext)) app.HandlerFunc {
@@ -40,6 +46,8 @@ func adapt(handler func(*app.RequestContext)) app.HandlerFunc {
 
 func (s *Server) Register(h *server.Hertz) {
 	s.cleanupLegacyMovieCodes()
+	// 历史影片画质信息在后台按视频元数据补齐，避免阻塞服务启动。
+	go s.backfillMediaSpecs()
 	h.Use(s.corsMiddleware())
 	h.Use(s.authMiddleware())
 
@@ -53,16 +61,24 @@ func (s *Server) Register(h *server.Hertz) {
 
 	post("/auth/login", s.login)
 	post("/auth/register", s.register)
+	get("/auth/setup-status", s.setupStatus)
+	post("/auth/setup", s.setup)
 	get("/auth/me", s.me)
 	post("/auth/change-password", s.changePassword)
 
 	get("/stats", s.stats)
+	get("/tasks", s.listTasks)
+	// SSE 实时推送任务进度，需要保留请求上下文以感知连接断开。
+	api.GET("/tasks/stream", s.streamTasks)
+	post("/tasks/clear", s.clearTasks)
 
 	get("/movies", s.listMovies)
-	post("/movies", s.createMovie)
+	get("/movies/facets", s.movieFacets)
 	get("/movies/:id", s.getMovie)
 	put("/movies/:id", s.updateMovie)
 	del("/movies/:id", s.deleteMovie)
+	post("/movies/:id/watched", s.setMovieWatched)
+	post("/movies/:id/favorite", s.setMovieFavorite)
 	post("/movies/:id/scrape/search", s.searchMovieScrape)
 	post("/movies/:id/scrape", s.scrapeMovie)
 	post("/movies/:id/translate", s.translateMovie)
@@ -72,6 +88,15 @@ func (s *Server) Register(h *server.Hertz) {
 	post("/movies/:id/subtitles/download", s.downloadSubtitle)
 	del("/subtitles/:id", s.deleteSubtitle)
 	get("/subtitles/:id/file", s.subtitleFile)
+
+	post("/collections/sync", s.syncCollections)
+	get("/collections", s.listCollections)
+	get("/collections/:id", s.getCollection)
+
+	get("/series", s.listSeries)
+	get("/series/:id", s.getSeries)
+	post("/series/:id/scrape", s.scrapeSeries)
+	del("/series/:id", s.deleteSeries)
 
 	get("/actors", s.listActors)
 	post("/actors", s.createActor)
@@ -149,7 +174,11 @@ func (s *Server) authMiddleware() app.HandlerFunc {
 			return
 		}
 		switch path {
-		case "/api/health", "/api/auth/login", "/api/auth/register":
+		case "/api/health",
+			"/api/auth/login",
+			"/api/auth/register",
+			"/api/auth/setup-status",
+			"/api/auth/setup":
 			c.Next(ctx)
 			return
 		}
@@ -330,6 +359,86 @@ func (s *Server) metaTypes(c *app.RequestContext) {
 
 // ---------- 认证 ----------
 
+func (s *Server) hasAdmin() (bool, error) {
+	var count int64
+	if err := s.db.Model(&model.User{}).Where("role = ?", "admin").Count(&count).Error; err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+func (s *Server) setupStatus(c *app.RequestContext) {
+	initialized, err := s.hasAdmin()
+	if err != nil {
+		fail(c, consts.StatusInternalServerError, "检查系统初始化状态失败")
+		return
+	}
+	ok(c, utils.H{"initialized": initialized})
+}
+
+func (s *Server) setup(c *app.RequestContext) {
+	s.setupMu.Lock()
+	defer s.setupMu.Unlock()
+
+	var req struct {
+		Username    string `json:"username"`
+		Password    string `json:"password"`
+		DisplayName string `json:"display_name"`
+	}
+	if err := bindJSON(c, &req); err != nil {
+		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	initialized, err := s.hasAdmin()
+	if err != nil {
+		fail(c, consts.StatusInternalServerError, "检查系统初始化状态失败")
+		return
+	}
+	if initialized {
+		fail(c, consts.StatusConflict, "系统已初始化，请直接登录")
+		return
+	}
+	req.Username = strings.TrimSpace(req.Username)
+	if len(req.Username) < 3 {
+		fail(c, consts.StatusBadRequest, "用户名至少 3 个字符")
+		return
+	}
+	if len(req.Password) < 6 {
+		fail(c, consts.StatusBadRequest, "密码至少 6 个字符")
+		return
+	}
+	if len(req.Password) > 72 {
+		fail(c, consts.StatusBadRequest, "密码不能超过 72 个字符")
+		return
+	}
+	var exists int64
+	s.db.Model(&model.User{}).Where("username = ?", req.Username).Count(&exists)
+	if exists > 0 {
+		fail(c, consts.StatusConflict, "用户名已被占用")
+		return
+	}
+	hash, err := auth.HashPassword(req.Password)
+	if err != nil {
+		fail(c, consts.StatusInternalServerError, "密码加密失败")
+		return
+	}
+	displayName := strings.TrimSpace(req.DisplayName)
+	if displayName == "" {
+		displayName = "管理员"
+	}
+	user := model.User{Username: req.Username, PasswordHash: hash, DisplayName: displayName, Role: "admin"}
+	if err := s.db.Create(&user).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "创建管理员失败")
+		return
+	}
+	token, err := auth.SignToken(s.cfg.JWTSecret, s.cfg.TokenTTL, user.ID, user.Username, user.Role)
+	if err != nil {
+		fail(c, consts.StatusInternalServerError, "生成访问令牌失败")
+		return
+	}
+	ok(c, utils.H{"token": token, "user": s.toUserDTO(user)})
+}
+
 type loginRequest struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
@@ -391,6 +500,15 @@ func (s *Server) register(c *app.RequestContext) {
 	}
 	if err := bindJSON(c, &req); err != nil {
 		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	initialized, err := s.hasAdmin()
+	if err != nil {
+		fail(c, consts.StatusInternalServerError, "检查系统初始化状态失败")
+		return
+	}
+	if !initialized {
+		fail(c, consts.StatusConflict, "请先初始化管理员账号")
 		return
 	}
 	req.Username = strings.TrimSpace(req.Username)
@@ -483,21 +601,27 @@ func (s *Server) stats(c *app.RequestContext) {
 	user := currentUser(c)
 	ids, all := s.accessibleLibraryIDs(user)
 
-	movieQuery := s.db.Model(&model.Movie{})
+	movieQuery := s.db.Model(&model.Movie{}).Where("media_type <> ?", "tv")
+	episodeQuery := s.db.Model(&model.Movie{}).Where("media_type = ?", "tv")
+	seriesQuery := s.db.Model(&model.Series{})
 	libraryQuery := s.db.Model(&model.Library{})
 	if !all {
 		if len(ids) == 0 {
 			ok(c, utils.H{
-				"movies": 0, "actors": 0, "categories": 0, "libraries": 0, "storages": 0,
-				"unscraped": 0, "subtitles": 0, "recent": []movieDTO{}, "storage_types": 0,
+				"movies": 0, "episodes": 0, "series": 0, "actors": 0, "categories": 0, "libraries": 0, "storages": 0,
+				"unscraped": 0, "subtitles": 0, "collections": 0, "recent": []movieDTO{}, "storage_types": 0,
 			})
 			return
 		}
 		movieQuery = movieQuery.Where("library_id IN ?", ids)
+		episodeQuery = episodeQuery.Where("library_id IN ?", ids)
+		seriesQuery = seriesQuery.Where("library_id IN ?", ids)
 		libraryQuery = libraryQuery.Where("id IN ?", ids)
 	}
-	var movieCount, unscraped, subtitleCount, libraryCount, actorCount, categoryCount, storageCount int64
+	var movieCount, episodeCount, seriesCount, unscraped, subtitleCount, libraryCount, actorCount, categoryCount, storageCount, collectionCount int64
 	movieQuery.Count(&movieCount)
+	episodeQuery.Count(&episodeCount)
+	seriesQuery.Count(&seriesCount)
 	unscrapedQuery := s.db.Model(&model.Movie{}).Where("scrape_source_id = '' OR scrape_source_id IS NULL")
 	if !all {
 		unscrapedQuery = unscrapedQuery.Where("library_id IN ?", ids)
@@ -518,6 +642,11 @@ func (s *Server) stats(c *app.RequestContext) {
 	} else {
 		s.db.Model(&model.Storage{}).Where("id IN (?)", s.db.Model(&model.Library{}).Select("storage_id").Where("id IN ?", ids)).Count(&storageCount)
 	}
+	collectionQuery := s.db.Model(&model.Movie{}).Where("collection_id <> 0")
+	if !all {
+		collectionQuery = collectionQuery.Where("library_id IN ?", ids)
+	}
+	collectionQuery.Select("COUNT(DISTINCT collection_id)").Scan(&collectionCount)
 
 	recentQuery := s.db.Model(&model.Movie{}).Order("created_at DESC").Limit(8)
 	if !all {
@@ -530,13 +659,16 @@ func (s *Server) stats(c *app.RequestContext) {
 		recent = append(recent, s.buildMovieDTO(movie, false))
 	}
 	ok(c, utils.H{
-		"movies":     movieCount,
-		"actors":     actorCount,
-		"categories": categoryCount,
-		"libraries":  libraryCount,
-		"storages":   storageCount,
-		"unscraped":  unscraped,
-		"subtitles":  subtitleCount,
-		"recent":     recent,
+		"movies":      movieCount,
+		"episodes":    episodeCount,
+		"series":      seriesCount,
+		"actors":      actorCount,
+		"categories":  categoryCount,
+		"libraries":   libraryCount,
+		"storages":    storageCount,
+		"unscraped":   unscraped,
+		"subtitles":   subtitleCount,
+		"collections": collectionCount,
+		"recent":      recent,
 	})
 }

@@ -23,6 +23,10 @@
         {{ movie.code }}
       </span>
 
+      <span v-if="episodeTag" class="code ep" :title="`剧集：${episodeTag}`">
+        {{ episodeTag }}
+      </span>
+
       <div class="tools">
         <button
           v-if="movie.has_file"
@@ -50,30 +54,10 @@
         <Icon name="star" :size="11" filled />
         {{ movie.rating.toFixed(1) }}
       </span>
-
-      <div class="corner">
-        <span class="badge" :class="scraped ? 'success' : 'warn'">
-          {{ scraped ? '已刮削' : '未刮削' }}
-        </span>
-      </div>
     </div>
 
     <div class="body">
       <h3 class="title" :title="movie.title">{{ movie.title || '未命名影片' }}</h3>
-      <p v-if="showOriginal" class="original" :title="movie.original_title">
-        {{ movie.original_title }}
-      </p>
-
-      <div v-if="movie.actors.length" class="who">
-        <div class="tags">
-          <span v-for="actor in movie.actors.slice(0, 4)" :key="`${actor.actor_id}-${actor.job}`" class="tag">
-            <span class="tag-name" :title="actorTitle(actor)">
-              {{ actor.name_cn || actor.name_original }}
-            </span>
-          </span>
-          <span v-if="movie.actors.length > 4" class="tag more">+{{ movie.actors.length - 4 }}</span>
-        </div>
-      </div>
 
       <div class="sub">
         <span class="meta">
@@ -85,16 +69,6 @@
         </span>
         <span v-if="movie.certification" class="cert">{{ movie.certification }}</span>
       </div>
-
-      <div v-if="movie.categories.length" class="cats">
-        <span
-          v-for="category in movie.categories.slice(0, 3)"
-          :key="category.id"
-          class="cat"
-        >
-          {{ category.display_name || category.raw_name }}
-        </span>
-      </div>
     </div>
   </article>
 </template>
@@ -103,7 +77,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from './Icon.vue'
-import type { ActorLink, Movie } from '../types'
+import type { Movie } from '../types'
 import { codeParts, mediaUrl } from '../utils/format'
 
 const props = defineProps<{
@@ -120,7 +94,9 @@ const router = useRouter()
 const loaded = ref(false)
 
 function goDetail() {
-  void router.push({ name: 'movie-detail', params: { id: props.movie.id } })
+  // 剧集单集进入专用单集详情页，普通影片进入影片详情页。
+  const name = props.movie.media_type === 'tv' ? 'episode-detail' : 'movie-detail'
+  void router.push({ name, params: { id: props.movie.id } })
 }
 
 watch(
@@ -132,15 +108,14 @@ watch(
 
 const coverUrl = computed(() => mediaUrl(props.movie.cover))
 const parts = computed(() => codeParts(props.movie.code))
-const scraped = computed(() => Boolean(props.movie.scrape_source_id))
-const showOriginal = computed(
-  () => Boolean(props.movie.original_title) && props.movie.original_title !== props.movie.title,
-)
-
-function actorTitle(actor: ActorLink): string {
-  const name = actor.name_cn || actor.name_original
-  return [name, actor.job, actor.character].filter(Boolean).join(' · ')
-}
+// 剧集单集在封面上显示 SxxExx 标记，便于区分同一剧集的不同集数。
+const episodeTag = computed(() => {
+  const movie = props.movie
+  if (movie.media_type !== 'tv' || !movie.episode_number) return ''
+  const season = String(movie.season_number || 1).padStart(2, '0')
+  const episode = String(movie.episode_number).padStart(2, '0')
+  return `S${season}E${episode}`
+})
 </script>
 
 <style scoped lang="scss">
@@ -245,30 +220,6 @@ function actorTitle(actor: ActorLink): string {
   color: var(--gold);
 }
 
-.card .corner {
-  position: absolute;
-  z-index: 1;
-  bottom: 8px;
-  left: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.card .corner .badge {
-  height: 22px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.72);
-
-  &.success {
-    color: var(--success);
-  }
-
-  &.warn {
-    color: var(--warn);
-  }
-}
-
 .card .tools {
   position: absolute;
   z-index: 1;
@@ -337,68 +288,6 @@ function actorTitle(actor: ActorLink): string {
   -webkit-line-clamp: 2;
 }
 
-.card .original {
-  margin: -4px 0 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.card .who {
-  display: flex;
-  min-height: 22px;
-  align-items: center;
-  gap: 8px;
-}
-
-.card .tags {
-  display: flex;
-  min-width: 0;
-  flex: 1 1 0%;
-  gap: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  user-select: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-.card .tag {
-  display: inline-flex;
-  height: 22px;
-  flex: 0 0 auto;
-  align-items: center;
-  border-radius: 999px;
-  background: var(--chip);
-  color: var(--text);
-  font-size: var(--text-xs);
-  transition:
-    background-color 0.15s,
-    color 0.15s;
-}
-
-.card .tag .tag-name {
-  padding: 0 8px;
-  line-height: 22px;
-  white-space: nowrap;
-}
-
-.card .tag.more {
-  padding: 0 8px;
-  color: var(--muted);
-}
-
-@media (hover: hover) {
-  .card .tag:hover {
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-}
-
 .card .sub {
   display: flex;
   align-items: baseline;
@@ -429,22 +318,6 @@ function actorTitle(actor: ActorLink): string {
   color: var(--muted);
   font-size: var(--text-2xs);
   line-height: 16px;
-}
-
-.card .cats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  min-height: 20px;
-}
-
-.card .cat {
-  padding: 0 7px;
-  border-radius: 5px;
-  background: rgba(122, 167, 255, 0.1);
-  color: rgb(190, 208, 255);
-  font-size: var(--text-2xs);
-  line-height: 20px;
 }
 
 @media (width <= 760px) {

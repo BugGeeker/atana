@@ -58,14 +58,10 @@ export function codeParts(code: string): [string, string] {
   return match ? [match[1], match[2]] : [code, '']
 }
 
-const ASSET_VERSION = '2'
-
 export function mediaUrl(path?: string): string {
   if (!path) return ''
   if (/^(https?:)?\/\//.test(path) || path.startsWith('data:')) return path
-  const normalized = path.startsWith('/') ? path : `/${path}`
-  if (normalized.startsWith('/covers/')) return `${normalized}?v=${ASSET_VERSION}`
-  return normalized
+  return path.startsWith('/') ? path : `/${path}`
 }
 
 export function prettyJson(value: Record<string, string>): string {
@@ -141,12 +137,22 @@ export const scrapeFields: Record<string, FieldDef[]> = {
   tmdb: [
     { key: 'api_key', label: 'API Key', target: 'apiKey', secret: true },
     { key: 'access_token', label: 'Access Token（可选，优先于 API Key）', secret: true },
-    { key: 'base_url', label: '接口地址', target: 'baseUrl', placeholder: 'https://api.tmdb.org/3' },
+    {
+      key: 'base_url',
+      label: '接口地址',
+      target: 'baseUrl',
+      placeholder: 'https://api.tmdb.org/3',
+    },
     { key: 'language', label: '语言', placeholder: 'zh-CN' },
   ],
   tvdb: [
     { key: 'api_key', label: 'API Key', target: 'apiKey', secret: true },
-    { key: 'base_url', label: '接口地址', target: 'baseUrl', placeholder: 'https://api4.thetvdb.com/v4' },
+    {
+      key: 'base_url',
+      label: '接口地址',
+      target: 'baseUrl',
+      placeholder: 'https://api4.thetvdb.com/v4',
+    },
     { key: 'language', label: '语言', placeholder: 'zho' },
   ],
   stash: [
@@ -167,7 +173,11 @@ export const subtitleFields: Record<string, FieldDef[]> = {
   thunder: [{ key: 'base_url', label: '接口地址（可选）', placeholder: '默认使用迅雷字幕接口' }],
   subtitlecat: [{ key: 'base_url', label: '站点地址', placeholder: 'https://subtitlecat.com' }],
   custom: [
-    { key: 'search_url', label: '搜索地址模板', placeholder: 'https://example.com/search?q={query}' },
+    {
+      key: 'search_url',
+      label: '搜索地址模板',
+      placeholder: 'https://example.com/search?q={query}',
+    },
     { key: 'api_key', label: 'API Key（可选）', secret: true },
   ],
 }
@@ -181,7 +191,9 @@ export const translateTypeLabels: Record<string, string> = {
 }
 
 export const translateFields: Record<string, FieldDef[]> = {
-  google: [{ key: 'base_url', label: '接口地址（可选）', placeholder: 'https://translate.googleapis.com' }],
+  google: [
+    { key: 'base_url', label: '接口地址（可选）', placeholder: 'https://translate.googleapis.com' },
+  ],
   microsoft: [
     { key: 'api_key', label: 'API Key', secret: true },
     { key: 'region', label: '区域', placeholder: 'eastasia' },

@@ -1,22 +1,5 @@
 <template>
   <section class="page">
-    <div class="page-head">
-      <div>
-        <h1>分类</h1>
-        <p>维护视频分类的原始名、显示名与可见性，并批量翻译尚未本地化的分类</p>
-      </div>
-      <div class="page-actions">
-        <button type="button" class="replica-btn" :disabled="loading" @click="load">
-          <Icon name="refresh" :size="14" />
-          刷新
-        </button>
-        <button v-if="auth.isAdmin" type="button" class="replica-btn primary" @click="openCreate">
-          <Icon name="plus" :size="14" />
-          添加分类
-        </button>
-      </div>
-    </div>
-
     <div class="toolbar">
       <div class="search-box">
         <Icon name="search" :size="15" />
@@ -189,13 +172,6 @@ async function load() {
   } finally {
     loading.value = false
   }
-}
-
-function openCreate() {
-  editing.value = null
-  Object.assign(form, { raw_name: '', display_name: '', visible: true })
-  formError.value = ''
-  modalOpen.value = true
 }
 
 function openEdit(category: Category) {

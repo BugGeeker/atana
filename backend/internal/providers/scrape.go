@@ -21,6 +21,10 @@ type ScrapeQuery struct {
 	Title     string
 	Year      string
 	SourceURL string
+	// MediaType 为 tv 时按电视剧接口搜索与获取详情；为空或 movie 时按影片处理。
+	MediaType string
+	Season    int
+	Episode   int
 }
 
 type ScrapedActor struct {
@@ -46,6 +50,20 @@ type ScrapeResult struct {
 	Actors        []ScrapedActor `json:"actors"`
 	SourceURL     string         `json:"source_url"`
 	SourceID      string         `json:"source_id"`
+	// Collection 字段来自刮削源的系列/合集元数据（如 TMDB belongs_to_collection）。
+	CollectionSourceID string `json:"collection_source_id,omitempty"`
+	CollectionName     string `json:"collection_name,omitempty"`
+	CollectionOverview string `json:"collection_overview,omitempty"`
+	CollectionPoster   string `json:"collection_poster,omitempty"`
+	CollectionBackdrop string `json:"collection_backdrop,omitempty"`
+	// 剧集相关字段：电视剧详情会带上剧集级信息，并尽量补充单集标题、简介与剧照。
+	MediaType       string `json:"media_type,omitempty"`
+	SeasonNumber    int    `json:"season_number,omitempty"`
+	EpisodeNumber   int    `json:"episode_number,omitempty"`
+	EpisodeTitle    string `json:"episode_title,omitempty"`
+	EpisodeOverview string `json:"episode_overview,omitempty"`
+	EpisodeStill    string `json:"episode_still,omitempty"`
+	EpisodeAirDate  string `json:"episode_air_date,omitempty"`
 }
 
 // ScrapeCandidate 描述刮削源返回的一条搜索结果，用户确认后按 ID 获取完整详情。
@@ -65,6 +83,20 @@ type Scraper interface {
 	Search(ctx context.Context, q ScrapeQuery) ([]ScrapeCandidate, error)
 	Fetch(ctx context.Context, q ScrapeQuery, candidateID string) (*ScrapeResult, error)
 	Scrape(ctx context.Context, q ScrapeQuery) (*ScrapeResult, error)
+}
+
+// ScrapedSeason 描述刮削源返回的季元数据。
+type ScrapedSeason struct {
+	Number   int    `json:"number"`
+	Title    string `json:"title"`
+	Overview string `json:"overview"`
+	Poster   string `json:"poster"`
+	AirDate  string `json:"air_date"`
+}
+
+// SeasonScraper 由支持季元数据的刮削源实现，用于补充季标题、简介与海报。
+type SeasonScraper interface {
+	FetchSeason(ctx context.Context, candidateID string, seasonNumber int) (*ScrapedSeason, error)
 }
 
 func BuildScraper(src model.ScrapeSource) (Scraper, error) {
@@ -247,6 +279,12 @@ type tmdbMovieDetail struct {
 			Lang     string `json:"iso_639_1"`
 		} `json:"logos"`
 	} `json:"images"`
+	BelongsToCollection *struct {
+		ID           int    `json:"id"`
+		Name         string `json:"name"`
+		PosterPath   string `json:"poster_path"`
+		BackdropPath string `json:"backdrop_path"`
+	} `json:"belongs_to_collection"`
 }
 
 func (t *tmdbScraper) Search(ctx context.Context, q ScrapeQuery) ([]ScrapeCandidate, error) {
@@ -257,13 +295,14 @@ func (t *tmdbScraper) Search(ctx context.Context, q ScrapeQuery) ([]ScrapeCandid
 	if primary == "" {
 		return nil, errors.New("缺少片名或影片代码")
 	}
+	mediaType := normalizeMediaType(q.MediaType)
 	keywords := []string{primary}
 	// 片名与代码并存时，先按片名搜索，没有结果再回退到代码搜索。
 	if code := strings.TrimSpace(q.Code); code != "" && !strings.EqualFold(code, primary) {
 		keywords = append(keywords, code)
 	}
 	for _, keyword := range keywords {
-		items, err := t.searchKeyword(ctx, keyword)
+		items, err := t.searchKeyword(ctx, keyword, mediaType)
 		if err != nil {
 			return nil, err
 		}
@@ -274,19 +313,27 @@ func (t *tmdbScraper) Search(ctx context.Context, q ScrapeQuery) ([]ScrapeCandid
 	return []ScrapeCandidate{}, nil
 }
 
-func (t *tmdbScraper) searchKeyword(ctx context.Context, keyword string) ([]ScrapeCandidate, error) {
+// searchKeyword 按媒体类型调用 TMDB 的影片或电视剧搜索接口，并统一转换为候选结构。
+func (t *tmdbScraper) searchKeyword(ctx context.Context, keyword, mediaType string) ([]ScrapeCandidate, error) {
 	var search struct {
 		Results []struct {
 			ID            int     `json:"id"`
 			Title         string  `json:"title"`
+			Name          string  `json:"name"`
 			OriginalTitle string  `json:"original_title"`
+			OriginalName  string  `json:"original_name"`
 			Overview      string  `json:"overview"`
 			PosterPath    string  `json:"poster_path"`
 			VoteAverage   float64 `json:"vote_average"`
 			ReleaseDate   string  `json:"release_date"`
+			FirstAirDate  string  `json:"first_air_date"`
 		} `json:"results"`
 	}
-	if err := t.get(ctx, "/search/movie", url.Values{"query": {keyword}, "include_adult": {"true"}}, &search); err != nil {
+	endpoint := "/search/movie"
+	if mediaType == "tv" {
+		endpoint = "/search/tv"
+	}
+	if err := t.get(ctx, endpoint, url.Values{"query": {keyword}, "include_adult": {"true"}}, &search); err != nil {
 		return nil, err
 	}
 	items := make([]ScrapeCandidate, 0, len(search.Results))
@@ -294,9 +341,19 @@ func (t *tmdbScraper) searchKeyword(ctx context.Context, keyword string) ([]Scra
 		if item.ID == 0 {
 			continue
 		}
+		title := item.Title
+		originalTitle := item.OriginalTitle
+		date := item.ReleaseDate
+		link := "movie"
+		if mediaType == "tv" {
+			title = item.Name
+			originalTitle = item.OriginalName
+			date = item.FirstAirDate
+			link = "tv"
+		}
 		year := ""
-		if len(item.ReleaseDate) >= 4 {
-			year = item.ReleaseDate[:4]
+		if len(date) >= 4 {
+			year = date[:4]
 		}
 		cover := ""
 		if item.PosterPath != "" {
@@ -304,22 +361,25 @@ func (t *tmdbScraper) searchKeyword(ctx context.Context, keyword string) ([]Scra
 		}
 		items = append(items, ScrapeCandidate{
 			ID:            strconv.Itoa(item.ID),
-			Title:         item.Title,
-			OriginalTitle: item.OriginalTitle,
+			Title:         title,
+			OriginalTitle: originalTitle,
 			Year:          year,
 			Overview:      item.Overview,
 			Cover:         cover,
 			Rating:        item.VoteAverage,
-			SourceURL:     fmt.Sprintf("https://www.themoviedb.org/movie/%d", item.ID),
+			SourceURL:     fmt.Sprintf("https://www.themoviedb.org/%s/%d", link, item.ID),
 		})
 	}
 	return items, nil
 }
 
-func (t *tmdbScraper) Fetch(ctx context.Context, _ ScrapeQuery, candidateID string) (*ScrapeResult, error) {
+func (t *tmdbScraper) Fetch(ctx context.Context, q ScrapeQuery, candidateID string) (*ScrapeResult, error) {
 	id, err := strconv.Atoi(strings.TrimSpace(candidateID))
 	if err != nil || id <= 0 {
 		return nil, errors.New("无效的 TMDB 影片 ID")
+	}
+	if normalizeMediaType(q.MediaType) == "tv" {
+		return t.fetchTVDetail(ctx, id, q.Season, q.Episode)
 	}
 	return t.fetchDetail(ctx, id)
 }
@@ -360,6 +420,23 @@ func (t *tmdbScraper) fetchDetail(ctx context.Context, movieID int) (*ScrapeResu
 	}
 	if detail.BackdropPath != "" {
 		result.Backdrop = t.imageBase + "w1280" + detail.BackdropPath
+	}
+	if collection := detail.BelongsToCollection; collection != nil && collection.ID > 0 && strings.TrimSpace(collection.Name) != "" {
+		result.CollectionSourceID = strconv.Itoa(collection.ID)
+		result.CollectionName = strings.TrimSpace(collection.Name)
+		if collection.PosterPath != "" {
+			result.CollectionPoster = t.imageBase + "w500" + collection.PosterPath
+		}
+		if collection.BackdropPath != "" {
+			result.CollectionBackdrop = t.imageBase + "w1280" + collection.BackdropPath
+		}
+		// belongs_to_collection 不包含简介，需额外请求合集详情获取。
+		var collectionDetail struct {
+			Overview string `json:"overview"`
+		}
+		if err := t.get(ctx, fmt.Sprintf("/collection/%d", collection.ID), nil, &collectionDetail); err == nil {
+			result.CollectionOverview = strings.TrimSpace(collectionDetail.Overview)
+		}
 	}
 	for _, logo := range detail.Images.Logos {
 		if logo.FilePath == "" {
@@ -423,6 +500,192 @@ func (t *tmdbScraper) fetchDetail(ctx context.Context, movieID int) (*ScrapeResu
 			avatar = t.imageBase + "w185" + member.ProfilePath
 		}
 		result.Actors = append(result.Actors, ScrapedActor{NameCN: member.Name, NameOriginal: member.Name, Avatar: avatar, Job: job})
+	}
+	return result, nil
+}
+
+// normalizeMediaType 归一化媒体类型，仅 tv 走电视剧接口，其余按影片处理。
+func normalizeMediaType(value string) string {
+	if strings.EqualFold(strings.TrimSpace(value), "tv") {
+		return "tv"
+	}
+	return "movie"
+}
+
+type tmdbTVDetail struct {
+	ID                  int      `json:"id"`
+	Name                string   `json:"name"`
+	OriginalName        string   `json:"original_name"`
+	Overview            string   `json:"overview"`
+	PosterPath          string   `json:"poster_path"`
+	BackdropPath        string   `json:"backdrop_path"`
+	VoteAverage         float64  `json:"vote_average"`
+	FirstAirDate        string   `json:"first_air_date"`
+	OriginCountry       []string `json:"origin_country"`
+	ProductionCountries []struct {
+		Name string `json:"name"`
+	} `json:"production_countries"`
+	Genres []struct {
+		Name string `json:"name"`
+	} `json:"genres"`
+	Credits struct {
+		Cast []struct {
+			Name        string `json:"name"`
+			Character   string `json:"character"`
+			ProfilePath string `json:"profile_path"`
+		} `json:"cast"`
+		Crew []struct {
+			Name        string `json:"name"`
+			Job         string `json:"job"`
+			ProfilePath string `json:"profile_path"`
+		} `json:"crew"`
+	} `json:"credits"`
+	ContentRatings struct {
+		Results []struct {
+			Country string `json:"iso_3166_1"`
+			Rating  string `json:"rating"`
+		} `json:"results"`
+	} `json:"content_ratings"`
+	Images struct {
+		Logos []struct {
+			FilePath string `json:"file_path"`
+			Lang     string `json:"iso_639_1"`
+		} `json:"logos"`
+	} `json:"images"`
+}
+
+// fetchTVDetail 获取 TMDB 电视剧详情，并在已知季集时补充单集标题、简介与剧照。
+func (t *tmdbScraper) fetchTVDetail(ctx context.Context, tvID, season, episode int) (*ScrapeResult, error) {
+	var detail tmdbTVDetail
+	appendParts := []string{"credits", "content_ratings", "images"}
+	if err := t.get(ctx, fmt.Sprintf("/tv/%d", tvID), url.Values{"append_to_response": {strings.Join(appendParts, ",")}}, &detail); err != nil {
+		return nil, err
+	}
+	result := &ScrapeResult{
+		MediaType:     "tv",
+		Title:         detail.Name,
+		OriginalTitle: detail.OriginalName,
+		Rating:        detail.VoteAverage,
+		ReleaseDate:   detail.FirstAirDate,
+		Overview:      detail.Overview,
+		SourceURL:     fmt.Sprintf("https://www.themoviedb.org/tv/%d", detail.ID),
+		SourceID:      fmt.Sprintf("tmdb:tv:%d", detail.ID),
+	}
+	if detail.PosterPath != "" {
+		result.Cover = t.imageBase + "w500" + detail.PosterPath
+	}
+	if detail.BackdropPath != "" {
+		result.Backdrop = t.imageBase + "w1280" + detail.BackdropPath
+	}
+	for _, logo := range detail.Images.Logos {
+		if logo.FilePath == "" {
+			continue
+		}
+		result.Logo = t.imageBase + "w500" + logo.FilePath
+		if logo.Lang == "zh" {
+			break
+		}
+	}
+	if len(detail.ProductionCountries) > 0 {
+		result.Country = detail.ProductionCountries[0].Name
+	} else if len(detail.OriginCountry) > 0 {
+		result.Country = detail.OriginCountry[0]
+	}
+	for _, genre := range detail.Genres {
+		if genre.Name != "" {
+			result.Genres = append(result.Genres, genre.Name)
+		}
+	}
+	priority := map[string]int{"CN": 0, "US": 1, "JP": 2, "GB": 3}
+	bestRank := 99
+	for _, entry := range detail.ContentRatings.Results {
+		if strings.TrimSpace(entry.Rating) == "" {
+			continue
+		}
+		rank, ok := priority[entry.Country]
+		if !ok {
+			rank = 10
+		}
+		if rank < bestRank {
+			bestRank = rank
+			result.Certification = strings.TrimSpace(entry.Rating)
+		}
+	}
+	for index, member := range detail.Credits.Cast {
+		if index >= 12 || member.Name == "" {
+			break
+		}
+		avatar := ""
+		if member.ProfilePath != "" {
+			avatar = t.imageBase + "w185" + member.ProfilePath
+		}
+		result.Actors = append(result.Actors, ScrapedActor{
+			NameCN: member.Name, NameOriginal: member.Name, Avatar: avatar, Character: member.Character, Job: "演员",
+		})
+	}
+	jobMap := map[string]string{"Director": "导演", "Writer": "编剧", "Screenplay": "编剧", "Producer": "制片人"}
+	seenJobs := map[string]bool{}
+	for _, member := range detail.Credits.Crew {
+		job, ok := jobMap[member.Job]
+		if !ok || seenJobs[job] || member.Name == "" {
+			continue
+		}
+		seenJobs[job] = true
+		avatar := ""
+		if member.ProfilePath != "" {
+			avatar = t.imageBase + "w185" + member.ProfilePath
+		}
+		result.Actors = append(result.Actors, ScrapedActor{NameCN: member.Name, NameOriginal: member.Name, Avatar: avatar, Job: job})
+	}
+	if season > 0 && episode > 0 {
+		var ep struct {
+			Name          string  `json:"name"`
+			Overview      string  `json:"overview"`
+			AirDate       string  `json:"air_date"`
+			StillPath     string  `json:"still_path"`
+			VoteAverage   float64 `json:"vote_average"`
+			SeasonNumber  int     `json:"season_number"`
+			EpisodeNumber int     `json:"episode_number"`
+		}
+		endpoint := fmt.Sprintf("/tv/%d/season/%d/episode/%d", tvID, season, episode)
+		if err := t.get(ctx, endpoint, nil, &ep); err == nil {
+			result.SeasonNumber = season
+			result.EpisodeNumber = episode
+			result.EpisodeTitle = strings.TrimSpace(ep.Name)
+			result.EpisodeOverview = strings.TrimSpace(ep.Overview)
+			result.EpisodeAirDate = strings.TrimSpace(ep.AirDate)
+			if ep.StillPath != "" {
+				result.EpisodeStill = t.imageBase + "w300" + ep.StillPath
+			}
+		}
+	}
+	return result, nil
+}
+
+// FetchSeason 获取 TMDB 指定季的标题、简介、海报与首播日期。
+func (t *tmdbScraper) FetchSeason(ctx context.Context, candidateID string, seasonNumber int) (*ScrapedSeason, error) {
+	id, err := strconv.Atoi(strings.TrimSpace(candidateID))
+	if err != nil || id <= 0 || seasonNumber <= 0 {
+		return nil, errors.New("无效的 TMDB 剧集 ID 或季号")
+	}
+	var detail struct {
+		Name         string `json:"name"`
+		Overview     string `json:"overview"`
+		PosterPath   string `json:"poster_path"`
+		AirDate      string `json:"air_date"`
+		SeasonNumber int    `json:"season_number"`
+	}
+	if err := t.get(ctx, fmt.Sprintf("/tv/%d/season/%d", id, seasonNumber), nil, &detail); err != nil {
+		return nil, err
+	}
+	result := &ScrapedSeason{
+		Number:   seasonNumber,
+		Title:    strings.TrimSpace(detail.Name),
+		Overview: strings.TrimSpace(detail.Overview),
+		AirDate:  strings.TrimSpace(detail.AirDate),
+	}
+	if detail.PosterPath != "" {
+		result.Poster = t.imageBase + "w500" + detail.PosterPath
 	}
 	return result, nil
 }
@@ -543,7 +806,7 @@ func (t *tvdbScraper) Search(ctx context.Context, q ScrapeQuery) ([]ScrapeCandid
 	return items, nil
 }
 
-func (t *tvdbScraper) Fetch(ctx context.Context, _ ScrapeQuery, candidateID string) (*ScrapeResult, error) {
+func (t *tvdbScraper) Fetch(ctx context.Context, q ScrapeQuery, candidateID string) (*ScrapeResult, error) {
 	seriesID := strings.TrimSpace(candidateID)
 	if seriesID == "" {
 		return nil, errors.New("无效的 TheTvDB 剧集 ID")
@@ -585,6 +848,7 @@ func (t *tvdbScraper) Fetch(ctx context.Context, _ ScrapeQuery, candidateID stri
 	}
 	info := detail.Data
 	result := &ScrapeResult{
+		MediaType:     "tv",
 		Title:         info.Name,
 		OriginalTitle: info.Name,
 		Overview:      info.Overview,
@@ -632,7 +896,70 @@ func (t *tvdbScraper) Fetch(ctx context.Context, _ ScrapeQuery, candidateID stri
 			NameCN: name, NameOriginal: member.PersonName, Avatar: member.Image, Character: member.Name, Job: job,
 		})
 	}
+	// 已知季集时补充单集标题、简介与剧照，便于单集记录展示。
+	if q.Season > 0 && q.Episode > 0 {
+		var episodes struct {
+			Data struct {
+				Episodes []struct {
+					Name         string `json:"name"`
+					Overview     string `json:"overview"`
+					Image        string `json:"image"`
+					Aired        string `json:"aired"`
+					Number       int    `json:"number"`
+					SeasonNumber int    `json:"seasonNumber"`
+				} `json:"episodes"`
+			} `json:"data"`
+		}
+		endpoint := fmt.Sprintf("%s/series/%s/episodes/default?season=%d&episodeNumber=%d&page=0",
+			t.baseURL, url.PathEscape(seriesID), q.Season, q.Episode)
+		if err := httpJSON(ctx, http.MethodGet, endpoint, headers, nil, &episodes); err == nil {
+			result.SeasonNumber = q.Season
+			result.EpisodeNumber = q.Episode
+			for _, ep := range episodes.Data.Episodes {
+				if ep.Number != q.Episode {
+					continue
+				}
+				result.EpisodeTitle = strings.TrimSpace(ep.Name)
+				result.EpisodeOverview = strings.TrimSpace(ep.Overview)
+				result.EpisodeAirDate = strings.TrimSpace(ep.Aired)
+				result.EpisodeStill = strings.TrimSpace(ep.Image)
+				break
+			}
+		}
+	}
 	return result, nil
+}
+
+// FetchSeason 从 TheTvDB 的剧集扩展信息中读取指定季的名称与海报。
+func (t *tvdbScraper) FetchSeason(ctx context.Context, candidateID string, seasonNumber int) (*ScrapedSeason, error) {
+	seriesID := strings.TrimSpace(candidateID)
+	if seriesID == "" || seasonNumber <= 0 {
+		return nil, errors.New("无效的 TheTvDB 剧集 ID 或季号")
+	}
+	token, err := t.login(ctx)
+	if err != nil {
+		return nil, err
+	}
+	headers := map[string]string{"Authorization": "Bearer " + token, "Accept": "application/json"}
+	var detail struct {
+		Data struct {
+			Seasons []struct {
+				Number int    `json:"number"`
+				Name   string `json:"name"`
+				Image  string `json:"image"`
+			} `json:"seasons"`
+		} `json:"data"`
+	}
+	if err := httpJSON(ctx, http.MethodGet, t.baseURL+"/series/"+url.PathEscape(seriesID)+"/extended", headers, nil, &detail); err != nil {
+		return nil, err
+	}
+	for _, season := range detail.Data.Seasons {
+		if season.Number != seasonNumber {
+			continue
+		}
+		return &ScrapedSeason{Number: seasonNumber, Title: strings.TrimSpace(season.Name), Poster: strings.TrimSpace(season.Image)}, nil
+	}
+	return nil, fmt.Errorf("TheTvDB 中未找到第 %d 季", seasonNumber)
 }
 
 func (t *tvdbScraper) Scrape(ctx context.Context, q ScrapeQuery) (*ScrapeResult, error) {

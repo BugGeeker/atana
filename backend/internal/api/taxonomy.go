@@ -13,11 +13,11 @@ import (
 )
 
 type actorListItem struct {
-	ID           uint   `json:"id"`
-	Avatar       string `json:"avatar"`
-	NameCN       string `json:"name_cn"`
-	NameOriginal string `json:"name_original"`
-	MovieCount   int64  `json:"movie_count"`
+	ID           uint     `json:"id"`
+	Avatar       string   `json:"avatar"`
+	NameCN       string   `json:"name_cn"`
+	NameOriginal string   `json:"name_original"`
+	MovieCount   int64    `json:"movie_count"`
 	Characters   []string `json:"characters"`
 }
 

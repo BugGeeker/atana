@@ -349,7 +349,7 @@ func (y *youdaoTranslator) Translate(ctx context.Context, text, source, target s
 		return "", err
 	}
 	var payload struct {
-		ErrorCode  string   `json:"errorCode"`
+		ErrorCode   string   `json:"errorCode"`
 		Translation []string `json:"translation"`
 	}
 	if err := json.Unmarshal(raw, &payload); err != nil {

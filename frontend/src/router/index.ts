@@ -31,6 +31,36 @@ const router = createRouter({
       meta: { title: '影片详情' },
     },
     {
+      path: '/series',
+      name: 'series',
+      component: () => import('../pages/SeriesPage.vue'),
+      meta: { title: '剧集' },
+    },
+    {
+      path: '/series/:id(\\d+)',
+      name: 'series-detail',
+      component: () => import('../pages/SeriesDetailPage.vue'),
+      meta: { title: '剧集详情' },
+    },
+    {
+      path: '/episodes/:id(\\d+)',
+      name: 'episode-detail',
+      component: () => import('../pages/EpisodeDetailPage.vue'),
+      meta: { title: '单集详情' },
+    },
+    {
+      path: '/collections',
+      name: 'collections',
+      component: () => import('../pages/CollectionsPage.vue'),
+      meta: { title: '合集' },
+    },
+    {
+      path: '/collections/:id(\\d+)',
+      name: 'collection-detail',
+      component: () => import('../pages/CollectionDetailPage.vue'),
+      meta: { title: '合集详情' },
+    },
+    {
       path: '/actors',
       name: 'actors',
       component: () => import('../pages/ActorsPage.vue'),

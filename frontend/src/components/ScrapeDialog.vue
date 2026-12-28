@@ -342,7 +342,7 @@ function onCoverError(event: Event) {
   margin: 2px 0 0;
   overflow: hidden;
   color: var(--muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-base);
   line-height: 1.6;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

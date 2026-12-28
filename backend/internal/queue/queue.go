@@ -61,7 +61,7 @@ func (a *asynqQueue) Enqueue(ctx context.Context, taskType string, payload any) 
 func (a *asynqQueue) Start(handler Handler) error {
 	a.server = asynq.NewServer(a.opt, asynq.Config{Concurrency: 4})
 	a.mux = asynq.NewServeMux()
-	known := []string{"library:scan", "movie:scrape"}
+	known := []string{"library:scan", "movie:scrape", "series:scrape"}
 	for _, taskType := range known {
 		name := taskType
 		a.mux.HandleFunc(name, func(ctx context.Context, t *asynq.Task) error {
