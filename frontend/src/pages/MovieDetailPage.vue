@@ -2,211 +2,293 @@
   <section class="page movie-detail-page" :style="pageStyle">
     <div v-if="backdropUrl" class="page-backdrop" :style="pageBackdropStyle" aria-hidden="true" />
     <div class="detail-content">
-    <div v-if="loading && !detail" class="loading-state">
-      <span class="spinner" />
-      <p>正在加载影片详情…</p>
-    </div>
-
-    <div v-else-if="error && !detail" class="error-state">
-      <span><Icon name="alert" :size="24" /></span>
-      <p>影片加载失败</p>
-      <small>{{ error }}</small>
-      <div class="error-actions">
-        <button type="button" class="replica-btn" @click="goBack">返回</button>
-        <button type="button" class="replica-btn primary" @click="load">重试</button>
+      <div v-if="loading && !detail" class="loading-state">
+        <span class="spinner" />
+        <p>正在加载影片详情…</p>
       </div>
-    </div>
 
-    <article v-else-if="detail" class="panel detail-panel">
-      <div class="hero">
-        <div class="hero-inner">
-          <div class="poster">
-            <img v-if="coverUrl" :src="coverUrl" alt="" referrerpolicy="no-referrer" />
-            <div v-else class="poster-ph">
-              <span>{{ parts[0] }}</span>
-              <b>{{ parts[1] }}</b>
-            </div>
-          </div>
-          <div class="hero-info">
-            <div class="badges">
-              <span v-if="detail.code" class="badge accent" :title="`番号：${detail.code}`">{{ detail.code }}</span>
-              <span v-if="detail.rating" class="badge gold">
-                <Icon name="star" :size="11" filled />
-                {{ detail.rating.toFixed(1) }}
-              </span>
-              <span v-if="detail.certification" class="badge">{{ detail.certification }}</span>
-              <span class="badge" :class="scraped ? 'success' : 'warn'">
-                {{ scraped ? `已刮削 · ${detail.scrape_source || detail.scrape_source_id}` : '未刮削' }}
-              </span>
-              <span v-if="detail.has_file" class="badge blue">
-                <Icon name="play" :size="10" filled />
-                可播放
-              </span>
-            </div>
-            <img v-if="logoUrl" class="logo" :src="logoUrl" alt="" referrerpolicy="no-referrer" />
-            <h2>{{ detail.title }}</h2>
-            <p v-if="detail.original_title && detail.original_title !== detail.title" class="original">
-              {{ detail.original_title }}
-            </p>
-            <p class="overview">{{ detail.overview || '暂无简介，可通过刮削或编辑影片补充。' }}</p>
-            <div class="cats">
-              <span v-for="category in detail.categories" :key="category.id" class="cat-chip">
-                {{ category.display_name || category.raw_name }}
-              </span>
-              <span v-if="!detail.categories.length" class="muted">暂无分类</span>
-            </div>
-          </div>
+      <div v-else-if="error && !detail" class="error-state">
+        <span><Icon name="alert" :size="24" /></span>
+        <p>影片加载失败</p>
+        <small>{{ error }}</small>
+        <div class="error-actions">
+          <button type="button" class="replica-btn" @click="goBack">返回</button>
+          <button type="button" class="replica-btn primary" @click="load">重试</button>
         </div>
+      </div>
 
-        <div class="hero-actions">
-          <button
-            v-if="detail.has_file"
-            type="button"
-            class="replica-btn primary"
-            @click="openPlayer('direct')"
-          >
-            <Icon name="play" :size="13" filled />
-            播放
-          </button>
-          <div ref="moreWrap" class="more-wrap">
+      <article v-else-if="detail" class="panel detail-panel">
+        <div class="hero">
+          <div class="hero-inner">
+            <div class="poster">
+              <img v-if="coverUrl" :src="coverUrl" alt="" referrerpolicy="no-referrer" />
+              <div v-else class="poster-ph">
+                <span>{{ parts[0] }}</span>
+                <b>{{ parts[1] }}</b>
+              </div>
+            </div>
+            <div class="hero-info">
+              <div class="badges">
+                <span v-if="detail.code" class="badge accent" :title="`番号：${detail.code}`">{{
+                  detail.code
+                }}</span>
+                <span v-if="detail.rating" class="badge gold">
+                  <Icon name="star" :size="11" filled />
+                  {{ detail.rating.toFixed(1) }}
+                </span>
+                <span v-if="detail.certification" class="badge">{{ detail.certification }}</span>
+                <span v-if="detail.country" class="badge">{{ detail.country }}</span>
+                <span v-if="episodeTag" class="badge accent">{{ episodeTag }}</span>
+                <span v-if="detail.release_date" class="badge">
+                  {{ detail.release_date }}
+                </span>
+              </div>
+              <img v-if="logoUrl" class="logo" :src="logoUrl" alt="" referrerpolicy="no-referrer" />
+              <h2>{{ detail.title }}</h2>
+              <p
+                v-if="detail.original_title && detail.original_title !== detail.title"
+                class="original"
+              >
+                {{ detail.original_title }}
+              </p>
+              <p class="overview">
+                {{ detail.overview || '暂无简介，可通过刮削或编辑影片补充。' }}
+              </p>
+              <div class="cats">
+                <span v-for="category in detail.categories" :key="category.id" class="cat-chip">
+                  {{ category.display_name || category.raw_name }}
+                </span>
+                <span v-if="!detail.categories.length" class="muted">暂无分类</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-actions">
+            <button
+              v-if="detail.has_file"
+              type="button"
+              class="replica-btn primary"
+              @click="openPlayer('direct')"
+            >
+              <Icon name="play" :size="13" filled />
+              播放
+            </button>
             <button
               type="button"
-              class="replica-btn more-btn"
-              aria-haspopup="menu"
-              :aria-expanded="moreMenuOpen"
-              @click="moreMenuOpen = !moreMenuOpen"
+              class="replica-btn icon-only"
+              :class="{ accent: detail.watched }"
+              :title="detail.watched ? '取消已观看标记' : '标记为已观看'"
+              :aria-pressed="detail.watched"
+              :disabled="stateSaving"
+              @click="toggleWatched"
             >
-              更多
-              <Icon name="chevronDown" :size="13" />
+              <Icon name="eye" :size="15" />
             </button>
-            <div v-if="moreMenuOpen" class="more-menu" role="menu" @click.stop>
+            <button
+              type="button"
+              class="replica-btn icon-only"
+              :class="{ accent: detail.favorite }"
+              :title="detail.favorite ? '取消收藏' : '收藏'"
+              :aria-pressed="detail.favorite"
+              :disabled="stateSaving"
+              @click="toggleFavorite"
+            >
+              <Icon name="heart" :size="15" :filled="detail.favorite" />
+            </button>
+            <div ref="moreWrap" class="more-wrap">
               <button
-                v-if="detail.has_file"
                 type="button"
-                class="menu-item"
-                role="menuitem"
-                @click="playTranscode"
+                class="replica-btn more-btn"
+                aria-haspopup="menu"
+                :aria-expanded="moreMenuOpen"
+                @click="moreMenuOpen = !moreMenuOpen"
               >
-                <Icon name="wave" :size="15" />
-                转码播放
+                更多
+                <Icon name="chevronDown" :size="13" />
               </button>
-              <button type="button" class="menu-item" role="menuitem" @click="openDialog('subtitle')">
-                <Icon name="subtitles" :size="15" />
-                字幕
-                <b v-if="detail.subtitles?.length" class="menu-count">{{ detail.subtitles.length }}</b>
-              </button>
-              <button
-                v-if="auth.isAdmin"
-                type="button"
-                class="menu-item"
-                role="menuitem"
-                @click="openDialog('scrape')"
+              <div
+                v-if="moreMenuOpen"
+                ref="moreMenu"
+                class="more-menu"
+                role="menu"
+                :style="moreMenuStyle"
+                @click.stop
               >
-                <Icon name="sparkles" :size="15" />
-                刮削
-              </button>
-              <button
-                v-if="auth.isAdmin"
-                type="button"
-                class="menu-item"
-                role="menuitem"
-                @click="openDialog('translate')"
-              >
-                <Icon name="translate" :size="15" />
-                翻译
-              </button>
-              <template v-if="auth.isAdmin">
-                <div class="menu-sep" aria-hidden="true" />
-                <button type="button" class="menu-item" role="menuitem" @click="openDialog('edit')">
-                  <Icon name="edit" :size="15" />
-                  编辑
+                <!-- <button
+                  v-if="detail.has_file"
+                  type="button"
+                  class="menu-item"
+                  role="menuitem"
+                  @click="playTranscode"
+                >
+                  <Icon name="wave" :size="15" />
+                  转码播放
+                </button> -->
+                <button
+                  type="button"
+                  class="menu-item"
+                  role="menuitem"
+                  @click="openDialog('subtitle')"
+                >
+                  <Icon name="subtitles" :size="15" />
+                  字幕
+                  <b v-if="detail.subtitles?.length" class="menu-count">{{
+                    detail.subtitles.length
+                  }}</b>
                 </button>
-                <button type="button" class="menu-item danger" role="menuitem" @click="openDelete">
-                  <Icon name="trash" :size="15" />
-                  删除
+                <button
+                  v-if="auth.isAdmin"
+                  type="button"
+                  class="menu-item"
+                  role="menuitem"
+                  @click="openDialog('scrape')"
+                >
+                  <Icon name="sparkles" :size="15" />
+                  刮削
                 </button>
-              </template>
+                <!-- <button
+                  v-if="auth.isAdmin"
+                  type="button"
+                  class="menu-item"
+                  role="menuitem"
+                  @click="openDialog('translate')"
+                >
+                  <Icon name="translate" :size="15" />
+                  翻译
+                </button> -->
+                <template v-if="auth.isAdmin">
+                  <div class="menu-sep" aria-hidden="true" />
+                  <button
+                    type="button"
+                    class="menu-item"
+                    role="menuitem"
+                    @click="openDialog('edit')"
+                  >
+                    <Icon name="edit" :size="15" />
+                    编辑
+                  </button>
+                  <button
+                    type="button"
+                    class="menu-item danger"
+                    role="menuitem"
+                    @click="openDelete"
+                  >
+                    <Icon name="trash" :size="15" />
+                    删除
+                  </button>
+                </template>
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <div class="detail-body">
-        <section class="block">
-          <h3>详细信息</h3>
-          <dl class="facts">
-            <div>
-              <dt>上映日期</dt>
-              <dd>{{ detail.release_date || '—' }}</dd>
-            </div>
-            <div>
-              <dt>国家 / 地区</dt>
-              <dd>{{ detail.country || '—' }}</dd>
-            </div>
-            <div>
-              <dt>分级</dt>
-              <dd>{{ detail.certification || '—' }}</dd>
-            </div>
-            <div>
-              <dt>所属媒体库</dt>
-              <dd>{{ detail.library_name || '—' }}</dd>
-            </div>
-            <div>
-              <dt>文件大小</dt>
-              <dd>{{ formatFileSize(detail.file_size) }}</dd>
-            </div>
-            <div>
-              <dt>时长 / 分辨率</dt>
-              <dd>{{ durationText }}</dd>
-            </div>
-            <div class="wide">
-              <dt>媒体文件</dt>
-              <dd class="mono">{{ detail.file_path || '未关联媒体文件' }}</dd>
-            </div>
-            <div class="wide">
-              <dt>刮削源信息</dt>
-              <dd>
-                <template v-if="detail.scrape_source_url">
-                  <a :href="detail.scrape_source_url" target="_blank" rel="noreferrer" class="link">
-                    <Icon name="link" :size="12" />
-                    {{ detail.scrape_source_url }}
-                  </a>
-                  <span v-if="detail.scrape_source_id" class="muted"> · {{ detail.scrape_source_id }}</span>
-                </template>
-                <span v-else class="muted">{{ detail.scrape_source_id || '尚未刮削' }}</span>
-              </dd>
-            </div>
-            <div class="wide">
-              <dt>入库 / 更新时间</dt>
-              <dd class="muted">{{ formatDateTime(detail.created_at) }} / {{ formatDateTime(detail.updated_at) }}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <section class="block">
-          <h3>演职人员 <span class="count">{{ detail.actors.length }}</span></h3>
-          <div v-if="detail.actors.length" class="cast-grid">
-            <div v-for="(actor, index) in detail.actors" :key="`${actor.actor_id}-${index}`" class="cast-item">
-              <span class="cast-avatar">
-                <img v-if="actor.avatar" :src="mediaUrl(actor.avatar)" alt="" referrerpolicy="no-referrer" />
-                <template v-else>{{ avatarInitial(actor.name_cn || actor.name_original) }}</template>
-              </span>
-              <div class="cast-text">
-                <b>{{ actor.name_cn || actor.name_original }}</b>
-                <small v-if="actor.name_original && actor.name_original !== actor.name_cn">
-                  {{ actor.name_original }}
-                </small>
+        <div class="detail-body">
+          <section class="block">
+            <h3>演职人员</h3>
+            <div v-if="detail.actors.length" class="cast-grid">
+              <div
+                v-for="(actor, index) in detail.actors"
+                :key="`${actor.actor_id}-${index}`"
+                class="cast-item"
+              >
+                <span class="cast-avatar">
+                  <img
+                    v-if="actor.avatar"
+                    :src="mediaUrl(actor.avatar)"
+                    alt=""
+                    referrerpolicy="no-referrer"
+                  />
+                  <template v-else>{{
+                    avatarInitial(actor.name_cn || actor.name_original)
+                  }}</template>
+                </span>
+                <b class="cast-name">{{ actor.name_cn || actor.name_original }}</b>
+                <span
+                  class="cast-role"
+                  :title="actor.character ? `饰 ${actor.character}` : actor.job || '演员'"
+                >
+                  {{ actor.character ? `饰 ${actor.character}` : actor.job || '演员' }}
+                </span>
               </div>
-              <span class="badge" :class="actor.job === '演员' ? '' : 'blue'">{{ actor.job || '演员' }}</span>
-              <span v-if="actor.character" class="cast-role" :title="actor.character">饰 {{ actor.character }}</span>
             </div>
-          </div>
-          <p v-else class="muted">暂无演职人员信息</p>
-        </section>
-
-        <p v-if="error" class="dialog-note error">{{ error }}</p>
-      </div>
-    </article>
+            <p v-else class="muted">暂无演职人员信息</p>
+          </section>
+          <section class="block">
+            <h3>详细信息</h3>
+            <dl class="facts">
+              <div>
+                <dt>所属媒体库</dt>
+                <dd>{{ detail.library_name || '—' }}</dd>
+              </div>
+              <div v-if="detail.series_id">
+                <dt>所属剧集</dt>
+                <dd>
+                  <RouterLink
+                    class="link"
+                    :to="{ name: 'series-detail', params: { id: detail.series_id } }"
+                  >
+                    <Icon name="monitor" :size="12" />
+                    查看剧集
+                  </RouterLink>
+                </dd>
+              </div>
+              <div>
+                <dt>所属合集</dt>
+                <dd>
+                  <RouterLink
+                    v-if="detail.collection_id"
+                    class="link"
+                    :to="{ name: 'collection-detail', params: { id: detail.collection_id } }"
+                  >
+                    <Icon name="collection" :size="12" />
+                    {{ detail.collection_name || `合集 #${detail.collection_id}` }}
+                  </RouterLink>
+                  <span v-else class="muted">—</span>
+                </dd>
+              </div>
+              <div>
+                <dt>文件大小</dt>
+                <dd>{{ formatFileSize(detail.file_size) }}</dd>
+              </div>
+              <div>
+                <dt>时长 / 分辨率</dt>
+                <dd>{{ durationText }}</dd>
+              </div>
+              <div class="wide">
+                <dt>媒体文件</dt>
+                <dd class="mono">{{ detail.file_path || '未关联媒体文件' }}</dd>
+              </div>
+              <div class="wide">
+                <dt>刮削源信息</dt>
+                <dd>
+                  <template v-if="detail.scrape_source_url">
+                    <a
+                      :href="detail.scrape_source_url"
+                      target="_blank"
+                      rel="noreferrer"
+                      class="link"
+                    >
+                      <Icon name="link" :size="12" />
+                      {{ detail.scrape_source_url }}
+                    </a>
+                    <span v-if="detail.scrape_source_id" class="muted">
+                      · {{ detail.scrape_source_id }}</span
+                    >
+                  </template>
+                  <span v-else class="muted">{{ detail.scrape_source_id || '尚未刮削' }}</span>
+                </dd>
+              </div>
+              <div class="wide">
+                <dt>入库 / 更新时间</dt>
+                <dd class="muted">
+                  {{ formatDateTime(detail.created_at) }} / {{ formatDateTime(detail.updated_at) }}
+                </dd>
+              </div>
+            </dl>
+          </section>
+          <p v-if="error" class="dialog-note error">{{ error }}</p>
+        </div>
+      </article>
     </div>
 
     <MovieFormDialog
@@ -241,13 +323,48 @@
       @close="subtitleOpen = false"
       @updated="onUpdated"
     />
+    <ModalDialog :open="deleteOpen" title="删除影片" dialog-class="small" @close="closeDelete">
+      <p class="delete-summary">确定删除影片「{{ detail?.title }}」吗？请选择处理方式：</p>
+      <label class="delete-option" :class="{ active: deleteMode === 'library' }">
+        <input v-model="deleteMode" type="radio" value="library" />
+        <span>
+          <b>从媒体库移除</b>
+          <small>保留存储中的视频文件，再次扫描媒体库时不会重新添加该影片。</small>
+        </span>
+      </label>
+      <label
+        v-if="detail?.has_file"
+        class="delete-option"
+        :class="{ active: deleteMode === 'file' }"
+      >
+        <input v-model="deleteMode" type="radio" value="file" />
+        <span>
+          <b>同时删除视频文件</b>
+          <small>从媒体库移除并删除存储中的视频文件，删除后无法恢复。</small>
+        </span>
+      </label>
+      <template #footer>
+        <button type="button" class="replica-btn" :disabled="deleting" @click="closeDelete">
+          取消
+        </button>
+        <button
+          type="button"
+          class="replica-btn danger"
+          :disabled="deleting"
+          @click="confirmDelete"
+        >
+          {{ deleting ? '正在删除…' : '删除' }}
+        </button>
+      </template>
+    </ModalDialog>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
+import ModalDialog from '../components/ModalDialog.vue'
 import MovieFormDialog from '../components/MovieFormDialog.vue'
 import PlayerDialog from '../components/PlayerDialog.vue'
 import ScrapeDialog from '../components/ScrapeDialog.vue'
@@ -283,14 +400,27 @@ const subtitleOpen = ref(false)
 const playerMovie = ref<Movie | null>(null)
 const playerMode = ref<'direct' | 'transcode'>('direct')
 const moreWrap = ref<HTMLElement | null>(null)
+const moreMenu = ref<HTMLElement | null>(null)
 const moreMenuOpen = ref(false)
+const moreMenuStyle = ref<Record<string, string>>({})
+const deleteOpen = ref(false)
+const deleteMode = ref<'library' | 'file'>('library')
+const deleting = ref(false)
+const stateSaving = ref(false)
 
 const movieId = computed(() => Number(route.params.id))
 const coverUrl = computed(() => mediaUrl(detail.value?.cover))
 const logoUrl = computed(() => mediaUrl(detail.value?.logo))
 const backdropUrl = computed(() => mediaUrl(detail.value?.backdrop))
-const scraped = computed(() => Boolean(detail.value?.scrape_source_id))
 const parts = computed(() => codeParts(detail.value?.code || ''))
+// 剧集单集显示 SxxExx 标记，并提供跳转到所属剧集的入口。
+const episodeTag = computed(() => {
+  const movie = detail.value
+  if (!movie || movie.media_type !== 'tv' || !movie.episode_number) return ''
+  const season = String(movie.season_number || 1).padStart(2, '0')
+  const episode = String(movie.episode_number).padStart(2, '0')
+  return `S${season}E${episode}`
+})
 const backdropRatio = ref(16 / 9)
 watch(
   backdropUrl,
@@ -391,15 +521,65 @@ function onDocumentKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && moreMenuOpen.value) moreMenuOpen.value = false
 }
 
+const MENU_GAP = 8
+const MENU_VIEWPORT_MARGIN = 12
+
+function positionMoreMenu() {
+  if (!moreMenuOpen.value) return
+  const wrap = moreWrap.value
+  const menu = moreMenu.value
+  if (!wrap || !menu) return
+
+  const wrapRect = wrap.getBoundingClientRect()
+  const width = menu.offsetWidth
+  const height = menu.offsetHeight
+  const viewportWidth = document.documentElement.clientWidth
+  const viewportHeight = document.documentElement.clientHeight
+
+  let top = wrapRect.height + MENU_GAP
+  if (wrapRect.bottom + MENU_GAP + height > viewportHeight - MENU_VIEWPORT_MARGIN) {
+    const above = -height - MENU_GAP
+    if (wrapRect.top + above >= MENU_VIEWPORT_MARGIN) {
+      top = above
+    } else {
+      top = Math.max(
+        MENU_VIEWPORT_MARGIN - wrapRect.top,
+        Math.min(top, viewportHeight - MENU_VIEWPORT_MARGIN - height - wrapRect.top),
+      )
+    }
+  }
+
+  let left = 0
+  if (wrapRect.left + width > viewportWidth - MENU_VIEWPORT_MARGIN) {
+    left = viewportWidth - MENU_VIEWPORT_MARGIN - width - wrapRect.left
+  }
+  left = Math.max(MENU_VIEWPORT_MARGIN - wrapRect.left, left)
+
+  moreMenuStyle.value = { top: `${top}px`, left: `${left}px` }
+}
+
+watch(moreMenuOpen, async (open) => {
+  if (!open) {
+    moreMenuStyle.value = {}
+    return
+  }
+  await nextTick()
+  positionMoreMenu()
+})
+
 onMounted(() => {
   document.addEventListener('mousedown', onDocumentMouseDown)
   document.addEventListener('keydown', onDocumentKeydown)
+  window.addEventListener('resize', positionMoreMenu)
+  window.addEventListener('scroll', positionMoreMenu, true)
   void loadOptions()
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('mousedown', onDocumentMouseDown)
   document.removeEventListener('keydown', onDocumentKeydown)
+  window.removeEventListener('resize', positionMoreMenu)
+  window.removeEventListener('scroll', positionMoreMenu, true)
 })
 
 function onUpdated(movie: Movie) {
@@ -436,24 +616,58 @@ function openDialog(kind: 'subtitle' | 'scrape' | 'translate' | 'edit') {
   else formOpen.value = true
 }
 
-function openDelete() {
-  moreMenuOpen.value = false
-  void removeMovie()
+async function toggleWatched() {
+  if (!detail.value || stateSaving.value) return
+  const next = !detail.value.watched
+  stateSaving.value = true
+  try {
+    detail.value = await moviesApi.setWatched(detail.value.id, next)
+    ui.pushToast(next ? '已标记为已观看' : '已取消观看标记')
+  } catch (err) {
+    ui.pushToast((err as Error).message)
+  } finally {
+    stateSaving.value = false
+  }
 }
 
-async function removeMovie() {
-  if (!detail.value) return
-  const confirmed = await ui.confirm(
-    `确定删除影片「${detail.value.title}」吗？该操作同时会删除关联的字幕、演员与分类关系。`,
-    { title: '删除影片', confirmText: '删除' },
-  )
-  if (!confirmed) return
+async function toggleFavorite() {
+  if (!detail.value || stateSaving.value) return
+  const next = !detail.value.favorite
+  stateSaving.value = true
   try {
-    await moviesApi.remove(detail.value.id)
-    ui.pushToast('影片已删除')
+    detail.value = await moviesApi.setFavorite(detail.value.id, next)
+    ui.pushToast(next ? '已收藏影片' : '已取消收藏')
+  } catch (err) {
+    ui.pushToast((err as Error).message)
+  } finally {
+    stateSaving.value = false
+  }
+}
+
+function openDelete() {
+  moreMenuOpen.value = false
+  if (!detail.value) return
+  deleteMode.value = 'library'
+  deleteOpen.value = true
+}
+
+function closeDelete() {
+  if (deleting.value) return
+  deleteOpen.value = false
+}
+
+async function confirmDelete() {
+  if (!detail.value || deleting.value) return
+  deleting.value = true
+  try {
+    const result = await moviesApi.remove(detail.value.id, deleteMode.value === 'file')
+    deleteOpen.value = false
+    ui.pushToast(result.file_deleted ? '影片已删除，视频文件已移除' : '影片已从媒体库移除')
     await router.replace('/movies')
   } catch (err) {
-    error.value = (err as Error).message
+    ui.pushToast((err as Error).message)
+  } finally {
+    deleting.value = false
   }
 }
 </script>
@@ -536,15 +750,12 @@ async function removeMovie() {
 .more-menu {
   position: absolute;
   z-index: 30;
-  top: calc(100% + 8px);
+  top: calc(100% + 10px);
   left: 0;
-  display: flex;
-  width: 200px;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px;
+  width: 224px;
+  padding: 8px;
   border: 1px solid var(--line-strong);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--float, var(--panel));
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
   animation: more-menu-in 0.14s ease-out;
@@ -564,7 +775,7 @@ async function removeMovie() {
 
 .menu-sep {
   height: 1px;
-  margin: 4px 0;
+  margin: 2px 0 6px;
   background: var(--line);
 }
 
@@ -673,7 +884,7 @@ async function removeMovie() {
   .overview {
     margin: 4px 0 0;
     color: rgb(212, 214, 222);
-    font-size: var(--text-sm);
+    font-size: var(--text-base);
     line-height: 1.8;
     text-wrap: pretty;
   }
@@ -800,66 +1011,52 @@ async function removeMovie() {
 
 .cast-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 24px 16px;
 }
 
 .cast-item {
   display: flex;
-  flex-wrap: wrap;
+  min-width: 0;
+  flex-direction: column;
   align-items: center;
-  gap: 8px 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.02);
+  text-align: center;
 }
 
 .cast-avatar {
   display: grid;
-  width: 38px;
-  height: 38px;
+  width: 100px;
+  height: 100px;
   flex: 0 0 auto;
   place-items: center;
   overflow: hidden;
   border-radius: 50%;
   background: var(--chip);
   color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: 1.5rem;
   font-weight: 700;
 
   img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center;
   }
 }
 
-.cast-text {
-  display: grid;
-  flex: 1 1 0%;
-  gap: 1px;
-  min-width: 0;
-
-  b {
-    font-size: var(--text-sm);
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  small {
-    color: var(--muted);
-    font-size: var(--text-2xs);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+.cast-name {
+  max-width: 100%;
+  margin-top: 12px;
+  font-size: var(--text-base);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cast-role {
-  flex: 1 1 100%;
+  max-width: 100%;
+  margin-top: 4px;
   color: var(--muted);
   font-size: var(--text-xs);
   overflow: hidden;
@@ -889,8 +1086,7 @@ async function removeMovie() {
   }
 
   .more-menu {
-    width: 100%;
-    min-width: 180px;
+    width: min(224px, calc(100vw - 24px));
   }
 
   .hero-inner {
@@ -907,6 +1103,60 @@ async function removeMovie() {
 
   .detail-body {
     padding: 16px;
+  }
+}
+
+.delete-summary {
+  margin: 0 0 14px;
+  color: var(--text);
+  font-size: var(--text-base);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.delete-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+
+  & + & {
+    margin-top: 10px;
+  }
+
+  input {
+    margin: 3px 0 0;
+    accent-color: var(--accent);
+  }
+
+  b {
+    display: block;
+    font-size: var(--text-sm);
+  }
+
+  small {
+    display: block;
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: var(--text-xs);
+    line-height: 1.6;
+  }
+
+  &:hover {
+    border-color: var(--line-strong);
+    background: var(--control);
+  }
+
+  &.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
   }
 }
 </style>

@@ -1,22 +1,5 @@
 <template>
   <section class="page">
-    <div class="page-head">
-      <div>
-        <h1>演员</h1>
-        <p>管理演职人员信息，演员与影片的饰演角色、职能通过影片关联</p>
-      </div>
-      <div class="page-actions">
-        <button type="button" class="replica-btn" :disabled="loading" @click="load">
-          <Icon name="refresh" :size="14" />
-          刷新
-        </button>
-        <button v-if="auth.isAdmin" type="button" class="replica-btn primary" @click="openCreate">
-          <Icon name="plus" :size="14" />
-          添加演员
-        </button>
-      </div>
-    </div>
-
     <div class="toolbar">
       <div class="search-box">
         <Icon name="search" :size="15" />
@@ -85,11 +68,6 @@
       <div v-else class="empty-state">
         <span><Icon name="users" :size="26" /></span>
         <h3>还没有演员</h3>
-        <p>可以手动添加演员，或在刮削影片时自动创建。</p>
-        <button v-if="auth.isAdmin" type="button" class="replica-btn primary" @click="openCreate">
-          <Icon name="plus" :size="14" />
-          添加演员
-        </button>
       </div>
     </template>
 
@@ -153,13 +131,6 @@ async function load() {
   } finally {
     loading.value = false
   }
-}
-
-function openCreate() {
-  editing.value = null
-  Object.assign(form, { avatar: '', name_cn: '', name_original: '' })
-  formError.value = ''
-  modalOpen.value = true
 }
 
 function openEdit(actor: Actor) {

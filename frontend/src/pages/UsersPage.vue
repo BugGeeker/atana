@@ -1,15 +1,7 @@
 <template>
   <section class="page">
     <div class="page-head">
-      <div>
-        <h1>用户管理</h1>
-        <p>管理账号与角色，并为普通用户分配可访问的媒体库权限</p>
-      </div>
       <div class="page-actions">
-        <button type="button" class="replica-btn" :disabled="loading" @click="load">
-          <Icon name="refresh" :size="14" />
-          刷新
-        </button>
         <button type="button" class="replica-btn primary" @click="openCreate">
           <Icon name="plus" :size="14" />
           添加用户

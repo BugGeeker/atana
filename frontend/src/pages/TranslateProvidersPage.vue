@@ -1,15 +1,7 @@
 <template>
   <section class="page">
     <div class="page-head">
-      <div>
-        <h1>翻译服务</h1>
-        <p>配置片名、简介与分类名翻译所使用的翻译服务（Google、微软、百度、有道与 OpenAI 兼容 AI）</p>
-      </div>
       <div class="page-actions">
-        <button type="button" class="replica-btn" :disabled="loading" @click="load">
-          <Icon name="refresh" :size="14" />
-          刷新
-        </button>
         <button type="button" class="replica-btn primary" @click="openCreate">
           <Icon name="plus" :size="14" />
           添加翻译服务

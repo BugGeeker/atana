@@ -73,8 +73,8 @@
       <div v-else class="empty-state">
         <span><Icon name="film" :size="26" /></span>
         <h3>还没有影片</h3>
-        <p>前往影片库添加影片，或在媒体库中扫描本地文件。</p>
-        <RouterLink class="replica-btn primary" to="/movies">去影片库</RouterLink>
+        <p>前往媒体库扫描本地文件，影片将自动入库。</p>
+        <RouterLink class="replica-btn primary" to="/libraries">前往媒体库</RouterLink>
       </div>
     </template>
 
@@ -123,12 +123,21 @@ const categories = ref<Category[]>([])
 const cards = computed(() => {
   const value = stats.value
   if (!value) return []
+  const totalVideos = value.movies + value.episodes
   return [
     { label: '影片总数', value: value.movies, icon: 'film', tone: 'accent' },
-    { label: '已刮削', value: Math.max(0, value.movies - value.unscraped), icon: 'sparkles', tone: 'green' },
+    { label: '剧集', value: value.series, icon: 'monitor', tone: 'blue' },
+    { label: '单集文件', value: value.episodes, icon: 'collection', tone: 'purple' },
+    {
+      label: '已刮削',
+      value: Math.max(0, totalVideos - value.unscraped),
+      icon: 'sparkles',
+      tone: 'green',
+    },
     { label: '未刮削', value: value.unscraped, icon: 'alert', tone: 'warn' },
     { label: '演员', value: value.actors, icon: 'users', tone: 'blue' },
     { label: '分类', value: value.categories, icon: 'tag', tone: 'purple' },
+    { label: '合集', value: value.collections, icon: 'collection', tone: 'purple' },
     { label: '媒体库', value: value.libraries, icon: 'layers', tone: 'blue' },
     { label: '存储位置', value: value.storages, icon: 'drive', tone: 'default' },
     { label: '字幕', value: value.subtitles, icon: 'subtitles', tone: 'green' },

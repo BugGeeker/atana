@@ -123,6 +123,11 @@
       <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"></path>
       <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path>
     </symbol>
+    <symbol id="i-collection" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="8" height="7" rx="2"></rect>
+      <rect x="13" y="4" width="8" height="7" rx="2"></rect>
+      <rect x="8" y="13" width="8" height="7" rx="2"></rect>
+    </symbol>
     <symbol id="i-edit" viewBox="0 0 24 24">
       <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
       <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
@@ -189,7 +194,9 @@
       <path d="M12 11v5M12 8h.01"></path>
     </symbol>
     <symbol id="i-alert" viewBox="0 0 24 24">
-      <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path>
+      <path
+        d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
+      ></path>
       <path d="M12 9v4M12 17h.01"></path>
     </symbol>
     <symbol id="i-link" viewBox="0 0 24 24">

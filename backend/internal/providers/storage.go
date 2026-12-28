@@ -37,6 +37,11 @@ type StorageAdapter interface {
 	Open(ctx context.Context, filePath string) (io.ReadCloser, int64, error)
 }
 
+// StorageFileDeleter 由支持删除文件的存储实现，用于“删除影片并删除视频文件”。
+type StorageFileDeleter interface {
+	Delete(ctx context.Context, filePath string) error
+}
+
 // StorageConfigSchema 返回各存储类型所需配置项，供前端动态渲染表单。
 func StorageConfigSchema() map[string][]map[string]string {
 	return map[string][]map[string]string{
@@ -122,7 +127,12 @@ func newLocalStorage(st model.Storage) *localStorage {
 func (l *localStorage) resolve(rel string) (string, error) {
 	rel = strings.TrimLeft(strings.ReplaceAll(rel, "/", string(filepath.Separator)), string(filepath.Separator))
 	full := filepath.Join(l.root, rel)
-	if full != l.root && !strings.HasPrefix(full, l.root+string(filepath.Separator)) {
+	root := filepath.Clean(l.root)
+	base := root
+	if !strings.HasSuffix(base, string(filepath.Separator)) {
+		base += string(filepath.Separator)
+	}
+	if full != root && !strings.HasPrefix(full, base) {
 		return "", errors.New("路径超出存储根目录")
 	}
 	return full, nil
@@ -196,6 +206,17 @@ func (l *localStorage) Open(_ context.Context, filePath string) (io.ReadCloser, 
 		return nil, 0, err
 	}
 	return file, info.Size(), nil
+}
+
+func (l *localStorage) Delete(_ context.Context, filePath string) error {
+	full, err := l.resolve(filePath)
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(full); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // ---------- SMB ----------
@@ -324,6 +345,16 @@ func (s *smbStorage) Open(ctx context.Context, filePath string) (io.ReadCloser, 
 		return nil, 0, err
 	}
 	return &smbFile{File: file, session: session, share: share}, info.Size(), nil
+}
+
+func (s *smbStorage) Delete(ctx context.Context, filePath string) error {
+	session, share, err := s.connect(ctx)
+	if err != nil {
+		return err
+	}
+	defer session.Logoff()
+	defer share.Umount()
+	return share.Remove(s.smbPath(filePath))
 }
 
 // ---------- OpenList / Alist ----------
@@ -467,6 +498,15 @@ func (a *alistStorage) Open(ctx context.Context, filePath string) (io.ReadCloser
 	return resp.Body, size, nil
 }
 
+func (a *alistStorage) Delete(ctx context.Context, filePath string) error {
+	full := a.fullPath(filePath)
+	_, err := a.call(ctx, "/api/fs/remove", map[string]any{
+		"dir":   path.Dir(full),
+		"names": []string{path.Base(full)},
+	})
+	return err
+}
+
 // ---------- 阿里云盘 ----------
 
 type aliyunStorage struct {
@@ -594,6 +634,15 @@ func (a *aliyunStorage) Open(ctx context.Context, filePath string) (io.ReadClose
 	return resp.Body, resp.ContentLength, nil
 }
 
+func (a *aliyunStorage) Delete(ctx context.Context, filePath string) error {
+	driveID, err := a.ensureDrive(ctx)
+	if err != nil {
+		return err
+	}
+	body := map[string]any{"drive_id": driveID, "file_id": filePath}
+	return a.request(ctx, http.MethodPost, "/adrive/v1.0/openFile/delete", body, nil)
+}
+
 // ---------- 115 网盘 ----------
 
 type drive115Storage struct {
@@ -692,6 +741,36 @@ func (d *drive115Storage) Open(ctx context.Context, filePath string) (io.ReadClo
 		return resp.Body, resp.ContentLength, nil
 	}
 	return io.NopCloser(bytes.NewReader(raw)), int64(len(raw)), nil
+}
+
+func (d *drive115Storage) Delete(ctx context.Context, filePath string) error {
+	if d.cookie == "" {
+		return errors.New("请配置 115 Cookie")
+	}
+	form := url.Values{}
+	form.Set("rid[0]", filePath)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.baseURL+"/rb/delete", strings.NewReader(form.Encode()))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Cookie", d.cookie)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Atana/1.0")
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return fmt.Errorf("115 接口错误: HTTP %d", resp.StatusCode)
+	}
+	var payload struct {
+		State bool `json:"state"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err == nil && !payload.State {
+		return errors.New("115 删除文件失败，请检查 Cookie 是否有效")
+	}
+	return nil
 }
 
 // ---------- 光鸭云盘 ----------
@@ -809,4 +888,25 @@ func (g *guangyaStorage) Open(ctx context.Context, filePath string) (io.ReadClos
 func parseSize(text string) int64 {
 	value, _ := strconv.ParseInt(strings.TrimSpace(text), 10, 64)
 	return value
+}
+
+func (g *guangyaStorage) Delete(ctx context.Context, filePath string) error {
+	if g.baseURL == "" || g.token == "" {
+		return errors.New("请配置光鸭云盘接口地址与访问令牌")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, g.baseURL+"/api/v1/files/"+url.PathEscape(filePath), nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+g.token)
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+		return fmt.Errorf("光鸭云盘接口错误(%d): %s", resp.StatusCode, strings.TrimSpace(string(msg)))
+	}
+	return nil
 }

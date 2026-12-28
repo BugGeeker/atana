@@ -58,6 +58,7 @@ func main() {
 	if err := serverAPI.StartWorkers(); err != nil {
 		log.Fatalf("[atana] 启动任务消费者失败: %v", err)
 	}
+	serverAPI.StartLibraryWatchers()
 
 	h := server.Default(server.WithHostPorts(cfg.Addr), server.WithDisablePrintRoute(true))
 

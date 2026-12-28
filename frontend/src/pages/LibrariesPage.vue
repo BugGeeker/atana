@@ -1,15 +1,7 @@
 <template>
   <section class="page">
     <div class="page-head">
-      <div>
-        <h1>媒体库</h1>
-        <p>将存储位置映射为媒体库，扫描本地或远端文件并生成待刮削影片</p>
-      </div>
       <div class="page-actions">
-        <button type="button" class="replica-btn" :disabled="loading" @click="load">
-          <Icon name="refresh" :size="14" />
-          刷新
-        </button>
         <button v-if="auth.isAdmin" type="button" class="replica-btn primary" @click="openCreate">
           <Icon name="plus" :size="14" />
           添加媒体库
@@ -27,18 +19,33 @@
       <div v-if="libraries.length" class="library-grid">
         <article v-for="library in libraries" :key="library.id" class="library-card">
           <header class="lib-head">
-            <span class="lib-icon"><Icon :name="storageIcon(library.storage_type)" :size="19" /></span>
+            <span class="lib-icon"
+              ><Icon :name="storageIcon(library.storage_type)" :size="19"
+            /></span>
             <div class="lib-title">
               <h2>{{ library.name }}</h2>
               <p>{{ library.description || '暂无描述' }}</p>
             </div>
-            <span class="badge blue">{{ library.movie_count }} 部影片</span>
+            <span class="badge blue">
+              {{
+                library.media_type === 'tv'
+                  ? `${library.series_count || 0} 部剧集 · ${library.movie_count} 集`
+                  : `${library.movie_count} 部影片`
+              }}
+            </span>
           </header>
 
           <dl class="lib-meta">
             <div>
+              <dt>媒体类型</dt>
+              <dd>{{ library.media_type === 'tv' ? '电视剧' : '影片' }}</dd>
+            </div>
+            <div>
               <dt>存储位置</dt>
-              <dd>{{ library.storage_name || '—' }} · {{ storageTypeLabels[library.storage_type] || library.storage_type }}</dd>
+              <dd>
+                {{ library.storage_name || '—' }} ·
+                {{ storageTypeLabels[library.storage_type] || library.storage_type }}
+              </dd>
             </div>
             <div>
               <dt>根路径</dt>
@@ -74,7 +81,11 @@
                 <Icon name="edit" :size="12" />
                 编辑
               </button>
-              <button type="button" class="replica-btn small danger" @click="removeLibrary(library)">
+              <button
+                type="button"
+                class="replica-btn small danger"
+                @click="removeLibrary(library)"
+              >
                 <Icon name="trash" :size="12" />
                 删除
               </button>
@@ -87,7 +98,13 @@
       <div v-else class="empty-state">
         <span><Icon name="layers" :size="26" /></span>
         <h3>还没有可访问的媒体库</h3>
-        <p>{{ auth.isAdmin ? '先配置存储位置，再创建媒体库并扫描影片。' : '请联系管理员为当前账号分配媒体库权限。' }}</p>
+        <p>
+          {{
+            auth.isAdmin
+              ? '先配置存储位置，再创建媒体库并扫描影片。'
+              : '请联系管理员为当前账号分配媒体库权限。'
+          }}
+        </p>
         <button v-if="auth.isAdmin" type="button" class="replica-btn primary" @click="openCreate">
           <Icon name="plus" :size="14" />
           添加媒体库
@@ -95,7 +112,11 @@
       </div>
     </template>
 
-    <ModalDialog :open="modalOpen" :title="editing ? '编辑媒体库' : '添加媒体库'" @close="modalOpen = false">
+    <ModalDialog
+      :open="modalOpen"
+      :title="editing ? '编辑媒体库' : '添加媒体库'"
+      @close="modalOpen = false"
+    >
       <form class="library-form" @submit.prevent="save">
         <div class="form-grid">
           <label class="field full">
@@ -104,7 +125,19 @@
           </label>
           <label class="field full">
             <span>描述</span>
-            <input v-model="form.description" class="input" placeholder="可选，便于识别媒体库用途" />
+            <input
+              v-model="form.description"
+              class="input"
+              placeholder="可选，便于识别媒体库用途"
+            />
+          </label>
+          <label class="field">
+            <span>媒体类型</span>
+            <select v-model="form.media_type" class="select">
+              <option value="movie">电影</option>
+              <option value="tv">电视剧</option>
+            </select>
+            <small>电视剧库会按 S01E01 / 第 1 集 等规则解析单集并刮削剧集信息。</small>
           </label>
           <label class="field">
             <span>存储位置 *</span>
@@ -133,7 +166,9 @@
         <p v-if="formError" class="dialog-note error">{{ formError }}</p>
       </form>
       <template #footer>
-        <button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</button>
+        <button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">
+          取消
+        </button>
         <button type="button" class="replica-btn primary" :disabled="saving" @click="save">
           {{ saving ? '保存中…' : '保存' }}
         </button>
@@ -172,6 +207,7 @@ const form = reactive({
   storage_id: 0,
   root_path: '',
   scrape_source_id: 0,
+  media_type: 'movie' as 'movie' | 'tv',
 })
 
 function storageIcon(type: string): string {
@@ -229,6 +265,7 @@ function openCreate() {
     storage_id: storages.value[0]?.id ?? 0,
     root_path: '',
     scrape_source_id: scrapeSources.value[0]?.id ?? 0,
+    media_type: 'movie',
   })
   formError.value = ''
   modalOpen.value = true
@@ -242,6 +279,7 @@ function openEdit(library: Library) {
     storage_id: library.storage_id,
     root_path: library.root_path,
     scrape_source_id: library.scrape_source_id,
+    media_type: library.media_type === 'tv' ? 'tv' : 'movie',
   })
   formError.value = ''
   modalOpen.value = true
@@ -266,6 +304,7 @@ async function save() {
       storage_id: form.storage_id,
       root_path: form.root_path.trim(),
       scrape_source_id: form.scrape_source_id,
+      media_type: form.media_type,
     }
     if (editing.value) {
       await librariesApi.update(editing.value.id, payload)

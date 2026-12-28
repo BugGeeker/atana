@@ -1,15 +1,7 @@
 <template>
   <section class="page">
     <div class="page-head">
-      <div>
-        <h1>刮削源</h1>
-        <p>配置 TheMovieDB、TheTvDB 与 Stash CommunityScrapers YAML 刮削器，优先级数字越小越优先</p>
-      </div>
       <div class="page-actions">
-        <button type="button" class="replica-btn" :disabled="loading" @click="load">
-          <Icon name="refresh" :size="14" />
-          刷新
-        </button>
         <button type="button" class="replica-btn primary" @click="openCreate">
           <Icon name="plus" :size="14" />
           添加刮削源

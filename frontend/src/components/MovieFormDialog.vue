@@ -1,5 +1,5 @@
 <template>
-  <ModalDialog :open="open" :title="movie ? '编辑影片' : '添加影片'" dialog-class="wide" @close="emit('close')">
+  <ModalDialog :open="open" title="编辑影片" dialog-class="wide" @close="emit('close')">
     <form class="movie-form" @submit.prevent="submit">
       <section class="form-section">
         <h3>基本信息</h3>
@@ -39,7 +39,14 @@
           </label>
           <label class="field">
             <span>评分（0 - 10）</span>
-            <input v-model.number="form.rating" class="input" type="number" min="0" max="10" step="0.1" />
+            <input
+              v-model.number="form.rating"
+              class="input"
+              type="number"
+              min="0"
+              max="10"
+              step="0.1"
+            />
           </label>
           <label class="field full">
             <span>简介</span>
@@ -53,7 +60,11 @@
         <div class="form-grid">
           <label class="field full">
             <span>封面地址</span>
-            <input v-model="form.cover" class="input" placeholder="/covers/poster-1.svg 或 https://..." />
+            <input
+              v-model="form.cover"
+              class="input"
+              placeholder="https://example.com/poster.jpg"
+            />
           </label>
           <label class="field">
             <span>背景图地址</span>
@@ -71,7 +82,7 @@
         <div class="form-grid">
           <label class="field full">
             <span>文件路径（相对于媒体库根目录）</span>
-            <input v-model="form.file_path" class="input" placeholder="如 示例媒体库/ATN-001.mp4" />
+            <input v-model="form.file_path" class="input" placeholder="如 movies/ABC-123.mp4" />
             <small>留空表示仅登记元数据；文件存在时可直接播放。</small>
           </label>
         </div>
@@ -133,7 +144,9 @@
     </form>
 
     <template #footer>
-      <button type="button" class="replica-btn" :disabled="saving" @click="emit('close')">取消</button>
+      <button type="button" class="replica-btn" :disabled="saving" @click="emit('close')">
+        取消
+      </button>
       <button type="button" class="replica-btn primary" :disabled="saving" @click="submit">
         <span v-if="saving" class="mini-spinner" />
         {{ saving ? '保存中…' : '保存影片' }}
@@ -212,41 +225,36 @@ function emptyForm(): FormState {
 watch(
   () => props.open,
   (open) => {
-    if (!open) return
+    const movie = props.movie
+    if (!open || !movie) return
     error.value = ''
-    if (props.movie) {
-      const movie = props.movie
-      Object.assign(form, {
-        library_id: movie.library_id,
-        title: movie.title,
-        original_title: movie.original_title,
-        code: movie.code,
-        cover: movie.cover,
-        backdrop: movie.backdrop,
-        logo: movie.logo,
-        overview: movie.overview,
-        rating: movie.rating,
-        release_date: movie.release_date,
-        certification: movie.certification,
-        country: movie.country,
-        file_path: movie.file_path,
-        scrape_source: movie.scrape_source,
-        scrape_source_id: movie.scrape_source_id,
-        scrape_source_url: movie.scrape_source_url,
-        category_ids: movie.categories.map((category) => category.id),
-        actors: movie.actors.map((actor) => ({
-          actor_id: actor.actor_id,
-          name_cn: actor.name_cn,
-          name_original: actor.name_original,
-          avatar: actor.avatar,
-          character: actor.character,
-          job: actor.job || '演员',
-        })),
-      } satisfies FormState)
-    } else {
-      Object.assign(form, emptyForm())
-      form.library_id = props.libraries[0]?.id ?? 0
-    }
+    Object.assign(form, {
+      library_id: movie.library_id,
+      title: movie.title,
+      original_title: movie.original_title,
+      code: movie.code,
+      cover: movie.cover,
+      backdrop: movie.backdrop,
+      logo: movie.logo,
+      overview: movie.overview,
+      rating: movie.rating,
+      release_date: movie.release_date,
+      certification: movie.certification,
+      country: movie.country,
+      file_path: movie.file_path,
+      scrape_source: movie.scrape_source,
+      scrape_source_id: movie.scrape_source_id,
+      scrape_source_url: movie.scrape_source_url,
+      category_ids: movie.categories.map((category) => category.id),
+      actors: movie.actors.map((actor) => ({
+        actor_id: actor.actor_id,
+        name_cn: actor.name_cn,
+        name_original: actor.name_original,
+        avatar: actor.avatar,
+        character: actor.character,
+        job: actor.job || '演员',
+      })),
+    } satisfies FormState)
   },
 )
 
@@ -262,6 +270,11 @@ function addActor() {
 
 async function submit() {
   if (saving.value) return
+  const movie = props.movie
+  if (!movie) {
+    error.value = '缺少要编辑的影片'
+    return
+  }
   error.value = ''
   if (!form.title.trim()) {
     error.value = '请填写片名'
@@ -302,9 +315,7 @@ async function submit() {
   }
   saving.value = true
   try {
-    const saved = props.movie
-      ? await moviesApi.update(props.movie.id, payload)
-      : await moviesApi.create(payload)
+    const saved = await moviesApi.update(movie.id, payload)
     emit('saved', saved)
   } catch (err) {
     error.value = (err as Error).message
