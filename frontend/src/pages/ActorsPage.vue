@@ -191,7 +191,6 @@ onMounted(load)
 .toolbar .search-box {
   position: relative;
   display: flex;
-  max-width: 320px;
   flex: 1 1 240px;
   align-items: center;
 
@@ -302,7 +301,6 @@ onMounted(load)
   background: var(--chip);
   color: var(--muted);
   font-size: var(--text-2xs);
-  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

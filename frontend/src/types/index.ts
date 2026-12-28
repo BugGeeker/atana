@@ -72,6 +72,51 @@ export interface CollectionDetail {
   movies: Movie[]
 }
 
+export interface EmbeddedSubtitle {
+  index: number
+  title: string
+  language: string
+}
+
+export interface AudioStream {
+  index: number
+  title: string
+  language: string
+  codec: string
+  is_default: boolean
+}
+
+export interface PlaybackInfo {
+  playback_type: string
+  container: string
+  file_size: number
+  width: number
+  height: number
+  video_codec: string
+  video_range: string
+  video_bitrate: number
+  frame_rate: string
+  bit_depth: number
+  pixel_format: string
+  audio_codec: string
+  audio_channels: number
+  audio_bitrate: number
+  sample_rate: number
+}
+
+export interface PlaybackProgress {
+  id: number
+  user_id: number
+  movie_id: number
+  position: number
+  duration: number
+  status: 'playing' | 'paused' | 'completed'
+  subtitle_track: string
+  audio_stream_index: number | null
+  created_at: string
+  updated_at: string
+}
+
 export interface Movie {
   id: number
   library_id: number

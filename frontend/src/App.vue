@@ -92,9 +92,8 @@ watch(
 
 .atana-main {
   width: 100%;
-  max-width: 1680px;
   min-width: 0;
-  margin: 0 auto;
+  margin: 0;
   padding: 20px 22px 48px;
 }
 

@@ -25,6 +25,12 @@ const router = createRouter({
       meta: { title: '影片库' },
     },
     {
+      path: '/play/:id(\\d+)',
+      name: 'player',
+      component: () => import('../pages/PlayerPage.vue'),
+      meta: { blank: true, title: '正在播放' },
+    },
+    {
       path: '/movies/:id(\\d+)',
       name: 'movie-detail',
       component: () => import('../pages/MovieDetailPage.vue'),

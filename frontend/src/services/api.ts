@@ -1,15 +1,19 @@
 import { http } from './http'
 import type {
   Actor,
+  AudioStream,
   Category,
   Collection,
   CollectionDetail,
+  EmbeddedSubtitle,
   Health,
   Library,
   Movie,
   MovieFacets,
+  PlaybackProgress,
   MovieInput,
   PageResult,
+  PlaybackInfo,
   ScanStatus,
   ScrapeCandidate,
   ScrapeSource,
@@ -90,6 +94,38 @@ export const moviesApi = {
   },
   async setFavorite(id: number, favorite: boolean) {
     const { data } = await http.post<Movie>(`/api/movies/${id}/favorite`, { favorite })
+    return data
+  },
+  async getProgress(id: number) {
+    const { data } = await http.get<PlaybackProgress | null>(`/api/movies/${id}/progress`)
+    return data
+  },
+  async embeddedSubtitles(id: number) {
+    const { data } = await http.get<{ items: EmbeddedSubtitle[] }>(`/api/movies/${id}/embedded-subtitles`)
+    return data.items
+  },
+  async audioTracks(id: number) {
+    const { data } = await http.get<{ items: AudioStream[] }>(`/api/movies/${id}/audio-tracks`)
+    return data.items
+  },
+  async playbackInfo(id: number, mode: 'direct' | 'transcode') {
+    const { data } = await http.get<{ item: PlaybackInfo }>(`/api/movies/${id}/playback-info`, { params: { mode } })
+    return data.item
+  },
+  embeddedSubtitleUrl(id: number, index: number, token: string) {
+    return `/api/movies/${id}/embedded-subtitles/${index}?token=${encodeURIComponent(token)}`
+  },
+  async saveProgress(
+    id: number,
+    payload: {
+      position: number
+      duration: number
+      status: 'playing' | 'paused' | 'completed'
+      subtitle_track: string
+      audio_stream_index: number | null
+    },
+  ) {
+    const { data } = await http.post<PlaybackProgress>(`/api/movies/${id}/progress`, payload)
     return data
   },
   async update(id: number, input: MovieInput) {

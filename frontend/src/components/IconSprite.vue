@@ -161,6 +161,28 @@
     <symbol id="i-play" viewBox="0 0 24 24">
       <path d="M7 4.5v15l12-7.5z"></path>
     </symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24">
+      <path d="M8 5v14M16 5v14"></path>
+    </symbol>
+    <symbol id="i-skipBack" viewBox="0 0 24 24">
+      <path d="M11 19V5l-8 7 8 7zM21 19V5l-8 7 8 7z"></path>
+    </symbol>
+    <symbol id="i-skipForward" viewBox="0 0 24 24">
+      <path d="M13 5v14l8-7-8-7zM3 5v14l8-7-8-7z"></path>
+    </symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24">
+      <path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path>
+    </symbol>
+    <symbol id="i-volumeOff" viewBox="0 0 24 24">
+      <path d="M11 5 6 9H3v6h3l5 4zM16 9l5 6M21 9l-5 6"></path>
+    </symbol>
+    <symbol id="i-pictureInPicture" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+      <rect x="12" y="11" width="7" height="5" rx="1"></rect>
+    </symbol>
+    <symbol id="i-fullscreen" viewBox="0 0 24 24">
+      <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"></path>
+    </symbol>
     <symbol id="i-monitor" viewBox="0 0 24 24">
       <rect x="2" y="3" width="20" height="14" rx="2"></rect>
       <path d="M8 21h8M12 17v4"></path>

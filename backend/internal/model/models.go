@@ -90,6 +90,20 @@ type Movie struct {
 	UpdatedAt       time.Time `json:"updated_at"`
 }
 
+// PlaybackProgress 保存用户对影片或剧集单集的续播位置。
+type PlaybackProgress struct {
+	ID               uint      `gorm:"primaryKey" json:"id"`
+	UserID           uint      `gorm:"uniqueIndex:idx_playback_progress_user_movie,priority:1;index" json:"user_id"`
+	MovieID          uint      `gorm:"uniqueIndex:idx_playback_progress_user_movie,priority:2;index" json:"movie_id"`
+	Position         float64   `json:"position"`
+	Duration         float64   `json:"duration"`
+	Status           string    `gorm:"size:16;index" json:"status"`
+	SubtitleTrack    string    `gorm:"size:128" json:"subtitle_track"`
+	AudioStreamIndex *int      `json:"audio_stream_index"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
+}
+
 type MovieActor struct {
 	ID        uint   `gorm:"primaryKey" json:"id"`
 	MovieID   uint   `gorm:"index" json:"movie_id"`
@@ -232,6 +246,7 @@ func All() []any {
 		&Storage{},
 		&Collection{},
 		&Movie{},
+		&PlaybackProgress{},
 		&MovieActor{},
 		&Series{},
 		&Season{},
