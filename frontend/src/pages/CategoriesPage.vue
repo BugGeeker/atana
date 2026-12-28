@@ -274,7 +274,6 @@ onMounted(load)
 .toolbar .search-box {
   position: relative;
   display: flex;
-  max-width: 280px;
   flex: 1 1 200px;
   align-items: center;
 

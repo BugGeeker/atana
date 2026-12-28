@@ -556,7 +556,6 @@ async function confirmDelete() {
 
   .overview {
     margin: 4px 0 0;
-    max-width: 78ch;
     color: rgb(212, 214, 222);
     font-size: var(--text-sm);
     line-height: 1.8;

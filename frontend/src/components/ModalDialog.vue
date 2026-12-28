@@ -92,6 +92,58 @@ onBeforeUnmount(() => {
   &.small {
     width: min(460px, calc(100vw - 32px));
   }
+
+  &.fullscreen-player {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: #000;
+    box-shadow: none;
+
+    &::backdrop {
+      background: #000;
+      backdrop-filter: none;
+    }
+
+    .replica-modal-card {
+      width: 100%;
+      height: 100%;
+      max-height: none;
+    }
+
+    .replica-modal-head {
+      flex: 0 0 52px;
+      min-height: 52px;
+      padding: 0 20px;
+      border-bottom: 0;
+      background: #000;
+
+      h2 {
+        font-size: var(--text-base);
+        font-weight: 500;
+      }
+    }
+
+    .replica-modal-head button {
+      width: 32px;
+      height: 32px;
+      border: 0;
+      background: transparent;
+    }
+
+    .replica-modal-body {
+      display: flex;
+      min-height: 0;
+      flex: 1;
+      padding: 0;
+      overflow: hidden;
+    }
+  }
 }
 
 .replica-modal-card {

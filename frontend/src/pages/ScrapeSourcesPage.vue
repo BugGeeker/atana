@@ -379,7 +379,6 @@ onMounted(load)
 }
 
 .summary {
-  max-width: 380px;
   color: var(--muted);
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
@@ -408,7 +407,4 @@ onMounted(load)
   font-size: var(--text-xs);
 }
 
-:deep(.input[type='number']) {
-  max-width: 140px;
-}
 </style>

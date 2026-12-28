@@ -323,7 +323,6 @@ onMounted(load)
 }
 
 .summary {
-  max-width: 360px;
   color: var(--muted);
   font-size: var(--text-xs);
   overflow-wrap: anywhere;

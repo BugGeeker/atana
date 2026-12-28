@@ -353,6 +353,96 @@ func (s *Server) setMovieFavorite(c *app.RequestContext) {
 	s.setMovieFlag(c, "favorite")
 }
 
+type playbackProgressInput struct {
+	Position         float64 `json:"position"`
+	Duration         float64 `json:"duration"`
+	Status           string  `json:"status"`
+	SubtitleTrack    string  `json:"subtitle_track"`
+	AudioStreamIndex *int    `json:"audio_stream_index"`
+}
+
+func (s *Server) getMovieProgress(c *app.RequestContext) {
+	user := currentUser(c)
+	id, err := paramID(c)
+	if err != nil {
+		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	var movie model.Movie
+	if err := s.db.First(&movie, id).Error; err != nil {
+		fail(c, consts.StatusNotFound, "影片不存在")
+		return
+	}
+	if !s.movieAccessible(user, &movie) {
+		fail(c, consts.StatusForbidden, "无权访问该影片")
+		return
+	}
+	var progress model.PlaybackProgress
+	if err := s.db.Where("user_id = ? AND movie_id = ?", user.ID, movie.ID).First(&progress).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			ok(c, nil)
+			return
+		}
+		fail(c, consts.StatusInternalServerError, "读取播放进度失败: "+err.Error())
+		return
+	}
+	ok(c, progress)
+}
+
+func (s *Server) saveMovieProgress(c *app.RequestContext) {
+	user := currentUser(c)
+	id, err := paramID(c)
+	if err != nil {
+		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	var movie model.Movie
+	if err := s.db.First(&movie, id).Error; err != nil {
+		fail(c, consts.StatusNotFound, "影片不存在")
+		return
+	}
+	if !s.movieAccessible(user, &movie) {
+		fail(c, consts.StatusForbidden, "无权修改该影片的播放进度")
+		return
+	}
+	var input playbackProgressInput
+	if err := bindJSON(c, &input); err != nil {
+		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	if input.Position < 0 || input.Duration < 0 {
+		fail(c, consts.StatusBadRequest, "播放进度不能为负数")
+		return
+	}
+	if input.Status != "playing" && input.Status != "paused" && input.Status != "completed" {
+		fail(c, consts.StatusBadRequest, "无效的播放状态")
+		return
+	}
+	var progress model.PlaybackProgress
+	result := s.db.Where("user_id = ? AND movie_id = ?", user.ID, movie.ID).First(&progress)
+	if result.Error != nil && result.Error != gorm.ErrRecordNotFound {
+		fail(c, consts.StatusInternalServerError, "读取播放进度失败: "+result.Error.Error())
+		return
+	}
+	progress.UserID = user.ID
+	progress.MovieID = movie.ID
+	progress.Position = input.Position
+	progress.Duration = input.Duration
+	progress.Status = input.Status
+	progress.SubtitleTrack = input.SubtitleTrack
+	progress.AudioStreamIndex = input.AudioStreamIndex
+	if result.Error == gorm.ErrRecordNotFound {
+		if err := s.db.Create(&progress).Error; err != nil {
+			fail(c, consts.StatusInternalServerError, "保存播放进度失败: "+err.Error())
+			return
+		}
+	} else if err := s.db.Save(&progress).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "保存播放进度失败: "+err.Error())
+		return
+	}
+	ok(c, progress)
+}
+
 type movieActorInput struct {
 	ActorID      uint   `json:"actor_id"`
 	NameCN       string `json:"name_cn"`
@@ -1399,6 +1489,15 @@ func (s *Server) streamMovie(c *app.RequestContext) {
 		return
 	}
 	transcodeMode := strings.EqualFold(c.Query("mode"), "transcode")
+	if transcodeMode && movie.Duration <= 0 {
+		if duration, probed := s.probeMovieDuration(context.Background(), adapter, movie.FilePath); probed {
+			movie.Duration = duration
+			_ = s.db.Model(&model.Movie{}).Where("id = ? AND duration <= 0", movie.ID).Update("duration", duration).Error
+		}
+	}
+	if target, ok := s.probeTarget(context.Background(), adapter, movie.FilePath); ok && isRemoteMediaURL(target) {
+		s.persistPlaybackResolution(context.Background(), movie.ID, target)
+	}
 	if isStrmFile(movie.FilePath) {
 		s.streamStrmMovie(c, movie, adapter, transcodeMode)
 		return
@@ -1416,18 +1515,18 @@ func (s *Server) streamMovie(c *app.RequestContext) {
 			}
 		}
 	}
-	s.serveMediaReader(c, movie.FilePath, reader, size, localPath)
+	s.serveMediaReader(c, movie.ID, movie.FilePath, reader, size, localPath)
 }
 
 // serveMediaReader 输出媒体流：转码模式交给 ffmpeg，原画模式支持 HTTP Range。
-func (s *Server) serveMediaReader(c *app.RequestContext, mediaPath string, reader io.ReadCloser, size int64, localPath string) {
+func (s *Server) serveMediaReader(c *app.RequestContext, movieID uint, mediaPath string, reader io.ReadCloser, size int64, localPath string) {
 	if strings.EqualFold(c.Query("mode"), "transcode") {
 		if localPath != "" {
 			_ = reader.Close()
-			s.streamTranscoded(c, localPath, mediaPath, nil)
+			s.streamTranscoded(c, localPath, mediaPath, nil, movieID)
 			return
 		}
-		s.streamTranscoded(c, "", mediaPath, reader)
+		s.streamTranscoded(c, "", mediaPath, reader, movieID)
 		return
 	}
 	contentType := videoContentType(mediaPath)
@@ -1465,7 +1564,8 @@ func (s *Server) serveMediaReader(c *app.RequestContext, mediaPath string, reade
 // streamTranscoded 使用 ffmpeg 转码为可流式播放的碎片化 MP4。
 // inputPath 非空时直接读取本地文件；否则先把远端/内存流落盘到临时文件再转码，
 // 以兼容 moov 位于文件末尾、无法通过管道读取的 MP4 容器。
-func (s *Server) streamTranscoded(c *app.RequestContext, inputPath, displayPath string, source io.ReadCloser) {
+func (s *Server) streamTranscoded(c *app.RequestContext, inputPath, displayPath string, source io.ReadCloser, movieID uint) {
+	stagedInput := inputPath == ""
 	ffmpegPath, err := exec.LookPath(s.cfg.FFmpegPath)
 	if err != nil {
 		if source != nil {
@@ -1504,6 +1604,19 @@ func (s *Server) streamTranscoded(c *app.RequestContext, inputPath, displayPath 
 		_ = source.Close()
 		cleanup = func() { _ = os.Remove(inputPath) }
 	}
+	if movieID > 0 {
+		var movie model.Movie
+		if err := s.db.Select("duration", "resolution").First(&movie, movieID).Error; err == nil {
+			if movie.Duration <= 0 {
+				if duration, ok := s.probeMediaDuration(context.Background(), inputPath); ok {
+					_ = s.db.Model(&model.Movie{}).Where("id = ? AND duration <= 0", movieID).Update("duration", duration).Error
+				}
+			}
+			if stagedInput && strings.TrimSpace(movie.Resolution) == "" {
+				s.persistPlaybackResolution(context.Background(), movieID, inputPath)
+			}
+		}
+	}
 	args := []string{"-hide_banner", "-loglevel", "error"}
 	if strings.HasPrefix(inputPath, "http://") || strings.HasPrefix(inputPath, "https://") {
 		args = append(args,
@@ -1511,8 +1624,14 @@ func (s *Server) streamTranscoded(c *app.RequestContext, inputPath, displayPath 
 			"-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
 		)
 	}
+	if startAt, parseErr := strconv.ParseFloat(c.Query("start"), 64); parseErr == nil && startAt > 0 && startAt < 315360000 {
+		args = append(args, "-ss", strconv.FormatFloat(startAt, 'f', 3, 64))
+	}
+	args = append(args, "-i", inputPath)
+	if audioIndex, parseErr := strconv.Atoi(c.Query("audio")); parseErr == nil && audioIndex >= 0 {
+		args = append(args, "-map", "0:v:0?", "-map", "0:"+strconv.Itoa(audioIndex), "-sn")
+	}
 	args = append(args,
-		"-i", inputPath,
 		"-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
 		"-c:a", "aac", "-b:a", "128k",
 		"-movflags", "frag_keyframe+empty_moov+default_base_moof",

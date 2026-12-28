@@ -897,7 +897,6 @@ async function confirmDelete() {
 }
 
 .logo {
-  max-width: 220px;
   max-height: 56px;
   object-fit: contain;
   align-self: flex-start;
@@ -1045,7 +1044,6 @@ async function confirmDelete() {
 }
 
 .cast-name {
-  max-width: 100%;
   margin-top: 12px;
   font-size: var(--text-base);
   font-weight: 600;
@@ -1055,7 +1053,6 @@ async function confirmDelete() {
 }
 
 .cast-role {
-  max-width: 100%;
   margin-top: 4px;
   color: var(--muted);
   font-size: var(--text-xs);

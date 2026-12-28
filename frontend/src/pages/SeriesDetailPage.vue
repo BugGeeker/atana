@@ -495,7 +495,6 @@ onMounted(load)
 }
 
 .logo {
-  max-width: 220px;
   max-height: 56px;
   object-fit: contain;
   align-self: flex-start;

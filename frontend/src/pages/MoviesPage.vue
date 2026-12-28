@@ -440,7 +440,6 @@ onBeforeUnmount(() => {
 }
 
 .chip-label {
-  max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -494,9 +493,6 @@ onBeforeUnmount(() => {
     gap: 10px;
   }
 
-  .chip-label {
-    max-width: 140px;
-  }
 
   .bar-end {
     margin-left: 0;

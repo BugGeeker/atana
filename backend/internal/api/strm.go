@@ -149,7 +149,7 @@ func (s *Server) streamStrmMovie(c *app.RequestContext, movie model.Movie, adapt
 	}
 	if isRemoteMediaURL(target) {
 		if transcodeMode {
-			s.streamTranscoded(c, target, remoteURLMediaName(target), nil)
+			s.streamTranscoded(c, target, remoteURLMediaName(target), nil, movie.ID)
 			return
 		}
 		s.proxyRemoteMedia(c, target)
@@ -159,7 +159,7 @@ func (s *Server) streamStrmMovie(c *app.RequestContext, movie model.Movie, adapt
 	if isAbsoluteLocalPath(target) {
 		if info, statErr := os.Stat(target); statErr == nil && !info.IsDir() {
 			if file, openErr := os.Open(target); openErr == nil {
-				s.serveMediaReader(c, target, file, info.Size(), target)
+				s.serveMediaReader(c, movie.ID, target, file, info.Size(), target)
 				return
 			}
 		}
@@ -184,7 +184,7 @@ func (s *Server) streamStrmMovie(c *app.RequestContext, movie model.Movie, adapt
 			}
 		}
 	}
-	s.serveMediaReader(c, rel, reader, size, localPath)
+	s.serveMediaReader(c, movie.ID, rel, reader, size, localPath)
 }
 
 func (s *Server) proxyRemoteMedia(c *app.RequestContext, target string) {

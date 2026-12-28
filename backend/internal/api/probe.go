@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -37,8 +38,13 @@ type ffprobeStream struct {
 	Tags          map[string]string `json:"tags"`
 }
 
+type ffprobeFormat struct {
+	Duration string `json:"duration"`
+}
+
 type ffprobeOutput struct {
 	Streams []ffprobeStream `json:"streams"`
+	Format  ffprobeFormat   `json:"format"`
 }
 
 const (
@@ -154,6 +160,64 @@ func (s *Server) probeTarget(ctx context.Context, adapter providers.StorageAdapt
 }
 
 // probeMediaSpecs 调用 ffprobe 读取分辨率、动态范围与音频规格；失败时返回 ok=false。
+// probeMediaDuration reads the source container duration in seconds. Remote sources
+// are probed with the same reconnect and user-agent settings used for media playback.
+func (s *Server) probeMovieDuration(parent context.Context, adapter providers.StorageAdapter, filePath string) (int, bool) {
+	target, ok := s.probeTarget(parent, adapter, filePath)
+	if !ok {
+		return 0, false
+	}
+	return s.probeMediaDuration(parent, target)
+}
+
+func (s *Server) probeMediaDuration(parent context.Context, target string) (int, bool) {
+	executable, err := s.ffprobeExecutable()
+	if err != nil {
+		return 0, false
+	}
+	remote := isRemoteMediaURL(target)
+	timeout := probeLocalTimeout
+	if remote {
+		timeout = probeRemoteTimeout
+	}
+	ctx, cancel := context.WithTimeout(parent, timeout)
+	defer cancel()
+	args := []string{"-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1"}
+	if remote {
+		args = append(args,
+			"-user_agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Atana/1.0",
+			"-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
+		)
+	}
+	args = append(args, target)
+	output, err := exec.CommandContext(ctx, executable, args...).Output()
+	if err != nil {
+		return 0, false
+	}
+	seconds, err := strconv.ParseFloat(strings.TrimSpace(string(output)), 64)
+	if err != nil || seconds <= 0 {
+		return 0, false
+	}
+	return int(seconds + 0.5), true
+}
+
+func (s *Server) persistPlaybackResolution(ctx context.Context, movieID uint, target string) {
+	if movieID == 0 {
+		return
+	}
+	var movie model.Movie
+	if err := s.db.Select("resolution").First(&movie, movieID).Error; err != nil || strings.TrimSpace(movie.Resolution) != "" {
+		return
+	}
+	specs, ok := s.probeMediaSpecs(ctx, target)
+	if !ok || strings.TrimSpace(specs.Resolution) == "" {
+		return
+	}
+	_ = s.db.Model(&model.Movie{}).
+		Where("id = ? AND (resolution = '' OR resolution IS NULL)", movieID).
+		Update("resolution", specs.Resolution).Error
+}
+
 func (s *Server) probeMediaSpecs(parent context.Context, target string) (mediaSpecs, bool) {
 	executable, err := s.ffprobeExecutable()
 	if err != nil {
