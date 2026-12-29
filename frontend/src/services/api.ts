@@ -101,7 +101,9 @@ export const moviesApi = {
     return data
   },
   async embeddedSubtitles(id: number) {
-    const { data } = await http.get<{ items: EmbeddedSubtitle[] }>(`/api/movies/${id}/embedded-subtitles`)
+    const { data } = await http.get<{ items: EmbeddedSubtitle[] }>(
+      `/api/movies/${id}/embedded-subtitles`,
+    )
     return data.items
   },
   async audioTracks(id: number) {
@@ -109,7 +111,9 @@ export const moviesApi = {
     return data.items
   },
   async playbackInfo(id: number, mode: 'direct' | 'transcode') {
-    const { data } = await http.get<{ item: PlaybackInfo }>(`/api/movies/${id}/playback-info`, { params: { mode } })
+    const { data } = await http.get<{ item: PlaybackInfo }>(`/api/movies/${id}/playback-info`, {
+      params: { mode },
+    })
     return data.item
   },
   embeddedSubtitleUrl(id: number, index: number, token: string) {
@@ -203,6 +207,14 @@ export const seriesApi = {
   },
   async get(id: number) {
     const { data } = await http.get<SeriesDetail>(`/api/series/${id}`)
+    return data
+  },
+  async setWatched(id: number, watched: boolean) {
+    const { data } = await http.post<Series>(`/api/series/${id}/watched`, { watched })
+    return data
+  },
+  async setFavorite(id: number, favorite: boolean) {
+    const { data } = await http.post<Series>(`/api/series/${id}/favorite`, { favorite })
     return data
   },
   async scrape(

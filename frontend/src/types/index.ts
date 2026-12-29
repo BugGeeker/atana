@@ -225,6 +225,8 @@ export interface Series {
   episode_count: number
   season_count: number
   scraped: boolean
+  watched: boolean
+  favorite: boolean
   actors: ActorLink[]
   categories: Category[]
   created_at?: string

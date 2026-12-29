@@ -2,10 +2,10 @@
   <section class="page">
     <div class="page-head">
       <div class="page-actions">
-        <button type="button" class="replica-btn primary" @click="openCreate">
+        <gk-button type="button" class="replica-btn primary" @click="openCreate">
           <Icon name="plus" :size="14" />
           添加字幕源
-        </button>
+        </gk-button>
       </div>
     </div>
 
@@ -39,25 +39,19 @@
               </div>
             </td>
             <td>
-              <span class="badge blue">{{ subtitleTypeLabels[source.type] || source.type }}</span>
+              <gk-badge class="badge blue">{{ subtitleTypeLabels[source.type] || source.type }}</gk-badge>
             </td>
             <td class="summary">{{ summaryOf(source) }}</td>
             <td>
-              <button
-                type="button"
-                class="switch"
-                :class="{ on: source.enabled }"
-                role="switch"
-                :aria-checked="source.enabled"
+              <gk-switch
+                :model-value="source.enabled"
                 :aria-label="`切换 ${source.name} 启用状态`"
-                @click="toggleEnabled(source)"
-              >
-                <i />
-              </button>
+                @update:model-value="toggleEnabled(source)"
+              />
             </td>
             <td>
               <div class="actions">
-                <button
+                <gk-button
                   type="button"
                   class="replica-btn small"
                   :disabled="testingId === source.id"
@@ -65,15 +59,15 @@
                 >
                   <Icon name="wave" :size="12" />
                   {{ testingId === source.id ? '测试中…' : '测试' }}
-                </button>
-                <button type="button" class="replica-btn small" @click="openEdit(source)">
+                </gk-button>
+                <gk-button type="button" class="replica-btn small" @click="openEdit(source)">
                   <Icon name="edit" :size="12" />
                   编辑
-                </button>
-                <button type="button" class="replica-btn small danger" @click="removeSource(source)">
+                </gk-button>
+                <gk-button type="button" class="replica-btn small danger" @click="removeSource(source)">
                   <Icon name="trash" :size="12" />
                   删除
-                </button>
+                </gk-button>
               </div>
             </td>
           </tr>
@@ -91,19 +85,19 @@
         <div class="form-grid">
           <label class="field">
             <span>名称 *</span>
-            <input v-model="form.name" class="input" placeholder="如 Subtitle Cat" required />
+            <gk-input v-model="form.name" class="input" placeholder="如 Subtitle Cat" required />
           </label>
           <label class="field">
             <span>类型 *</span>
-            <select v-model="form.type" class="select" @change="onTypeChange">
+            <gk-select v-model="form.type" class="select" @change="onTypeChange">
               <option v-for="(label, type) in subtitleTypeLabels" :key="type" :value="type">
                 {{ label }}
               </option>
-            </select>
+            </gk-select>
           </label>
           <label v-for="field in fields" :key="field.key" class="field" :class="{ full: field.key === 'search_url' }">
             <span>{{ field.label }}</span>
-            <input
+            <gk-input
               v-model="form.config[field.key]"
               class="input"
               :type="field.secret ? 'password' : 'text'"
@@ -113,16 +107,7 @@
           </label>
           <div class="field full enabled-row">
             <span>启用字幕源</span>
-            <button
-              type="button"
-              class="switch"
-              :class="{ on: form.enabled }"
-              role="switch"
-              :aria-checked="form.enabled"
-              @click="form.enabled = !form.enabled"
-            >
-              <i />
-            </button>
+            <gk-switch v-model="form.enabled" aria-label="启用字幕源" />
           </div>
         </div>
         <p class="dialog-note">
@@ -131,10 +116,10 @@
         <p v-if="formError" class="dialog-note error">{{ formError }}</p>
       </form>
       <template #footer>
-        <button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</button>
-        <button type="button" class="replica-btn primary" :disabled="saving" @click="save">
+        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</gk-button>
+        <gk-button type="button" class="replica-btn primary" :disabled="saving" @click="save">
           {{ saving ? '保存中…' : '保存' }}
-        </button>
+        </gk-button>
       </template>
     </ModalDialog>
   </section>

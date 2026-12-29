@@ -6,40 +6,40 @@
         <div class="form-grid">
           <label class="field">
             <span>片名 *</span>
-            <input v-model="form.title" class="input" placeholder="影片显示片名" required />
+            <gk-input v-model="form.title" class="input" placeholder="影片显示片名" required />
           </label>
           <label class="field">
             <span>原始片名</span>
-            <input v-model="form.original_title" class="input" placeholder="原名 / 外文名" />
+            <gk-input v-model="form.original_title" class="input" placeholder="原名 / 外文名" />
           </label>
           <label class="field">
             <span>番号（仅 JAV 影片）</span>
-            <input v-model="form.code" class="input" placeholder="如 SSIS-123，普通影视留空" />
+            <gk-input v-model="form.code" class="input" placeholder="如 SSIS-123，普通影视留空" />
           </label>
           <label class="field">
             <span>所属媒体库 *</span>
-            <select v-model.number="form.library_id" class="select" required>
+            <gk-select v-model.number="form.library_id" class="select" required>
               <option :value="0" disabled>请选择媒体库</option>
               <option v-for="library in libraries" :key="library.id" :value="library.id">
                 {{ library.name }}
               </option>
-            </select>
+            </gk-select>
           </label>
           <label class="field">
             <span>上映日期</span>
-            <input v-model="form.release_date" class="input" type="date" />
+            <gk-input v-model="form.release_date" class="input" type="date" />
           </label>
           <label class="field">
             <span>国家 / 地区</span>
-            <input v-model="form.country" class="input" placeholder="如 中国大陆 / 日本" />
+            <gk-input v-model="form.country" class="input" placeholder="如 中国大陆 / 日本" />
           </label>
           <label class="field">
             <span>分级</span>
-            <input v-model="form.certification" class="input" placeholder="如 PG-13 / R" />
+            <gk-input v-model="form.certification" class="input" placeholder="如 PG-13 / R" />
           </label>
           <label class="field">
             <span>评分（0 - 10）</span>
-            <input
+            <gk-input
               v-model.number="form.rating"
               class="input"
               type="number"
@@ -60,7 +60,7 @@
         <div class="form-grid">
           <label class="field full">
             <span>封面地址</span>
-            <input
+            <gk-input
               v-model="form.cover"
               class="input"
               placeholder="https://example.com/poster.jpg"
@@ -68,11 +68,11 @@
           </label>
           <label class="field">
             <span>背景图地址</span>
-            <input v-model="form.backdrop" class="input" placeholder="https://..." />
+            <gk-input v-model="form.backdrop" class="input" placeholder="https://..." />
           </label>
           <label class="field">
             <span>LOGO 地址</span>
-            <input v-model="form.logo" class="input" placeholder="https://..." />
+            <gk-input v-model="form.logo" class="input" placeholder="https://..." />
           </label>
         </div>
       </section>
@@ -82,7 +82,7 @@
         <div class="form-grid">
           <label class="field full">
             <span>文件路径（相对于媒体库根目录）</span>
-            <input v-model="form.file_path" class="input" placeholder="如 movies/ABC-123.mp4" />
+            <gk-input v-model="form.file_path" class="input" placeholder="如 movies/ABC-123.mp4" />
             <small>留空表示仅登记元数据；文件存在时可直接播放。</small>
           </label>
         </div>
@@ -115,17 +115,17 @@
         </div>
         <div v-if="form.actors.length" class="actor-rows">
           <div v-for="(actor, index) in form.actors" :key="index" class="actor-row">
-            <input v-model="actor.name_cn" class="input" placeholder="中文名" />
-            <input v-model="actor.name_original" class="input" placeholder="原名" />
-            <input v-model="actor.character" class="input" placeholder="饰演角色" />
-            <select v-model="actor.job" class="select">
+            <gk-input v-model="actor.name_cn" class="input" placeholder="中文名" />
+            <gk-input v-model="actor.name_original" class="input" placeholder="原名" />
+            <gk-input v-model="actor.character" class="input" placeholder="饰演角色" />
+            <gk-select v-model="actor.job" class="select">
               <option value="演员">演员</option>
               <option value="导演">导演</option>
               <option value="编剧">编剧</option>
               <option value="制片人">制片人</option>
               <option value="摄影">摄影</option>
               <option value="剪辑">剪辑</option>
-            </select>
+            </gk-select>
             <button
               type="button"
               class="icon-btn danger"

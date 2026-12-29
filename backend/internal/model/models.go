@@ -130,6 +130,8 @@ type Series struct {
 	ScrapeSource    string    `gorm:"size:64" json:"scrape_source"`
 	ScrapeSourceID  string    `gorm:"size:128;index" json:"scrape_source_id"`
 	ScrapeSourceURL string    `gorm:"size:512" json:"scrape_source_url"`
+	Watched         bool      `gorm:"default:false" json:"watched"`
+	Favorite        bool      `gorm:"default:false" json:"favorite"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
 }

@@ -219,138 +219,43 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
-.collection-detail-page {
-  position: relative;
-  min-height: calc(100vh - var(--header-h));
-  background: var(--bg);
-  container-type: inline-size;
-}
+@use '../styles/detail-pages' as *;
 
+.page {
+  @include detail-shell;
+}
 .page-backdrop {
-  position: absolute;
-  z-index: 0;
-  top: calc(-1 * var(--header-h));
-  right: 0;
-  left: 0;
-  height: auto;
-  aspect-ratio: var(--backdrop-ratio, 1.7778);
-  background-color: var(--panel);
-  background-position: center top;
-  background-repeat: no-repeat;
-  background-size: cover;
-  pointer-events: none;
+  @include backdrop;
 }
-
 .detail-content {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  min-height: inherit;
-  flex-direction: column;
-  gap: 16px;
+  @include detail-content;
 }
-
 .error-actions {
-  display: flex;
-  gap: 8px;
+  @include error-actions;
 }
-
 .detail-panel {
-  overflow: visible;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  @include detail-panel;
 }
-
 .hero {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  min-height: calc((100vw - var(--side-w)) * 0.5625 - var(--header-h));
-  min-height: calc(100cqw / var(--backdrop-ratio, 1.7778) - var(--header-h));
-  padding: 32px clamp(20px, 4vw, 56px) 24px;
-  background: transparent;
+  @include hero;
 }
-
 .hero-inner {
-  display: flex;
-  gap: 22px;
-  align-items: flex-start;
+  @include hero-inner;
 }
-
-.poster {
-  width: 200px;
-  flex: 0 0 auto;
-  aspect-ratio: 0.7 / 1;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  background: rgb(18, 19, 23);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-
-  img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-}
-
-.poster-ph {
-  display: flex;
-  height: 100%;
-  align-items: center;
-  justify-content: center;
-  color: rgb(50, 52, 62);
-  font-weight: 800;
-  line-height: 1;
-}
-
 .hero-info {
-  display: flex;
-  min-width: 0;
-  flex: 1 1 0%;
-  flex-direction: column;
-  gap: 8px;
-
-  h2 {
-    margin: 0;
-    font-size: 1.625rem;
-    line-height: 1.3;
-  }
-
-  .overview {
-    margin: 4px 0 0;
-    color: rgb(212, 214, 222);
-    font-size: var(--text-base);
-    line-height: 1.8;
-    text-wrap: pretty;
-  }
+  @include hero-info(var(--text-base));
 }
-
 .badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  @include badges;
 }
-
 .hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  margin-top: 18px;
+  @include actions;
 }
-
 .detail-body {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 24px clamp(20px, 4vw, 56px) 56px;
-  background: var(--bg);
+  @include body;
+}
+.block {
+  @include block;
 }
 
 .movie-grid {
@@ -358,34 +263,7 @@ onMounted(() => {
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 16px;
 }
-
 @media (width <= 760px) {
-  .hero {
-    min-height: calc(100vw * 0.5625 - var(--header-h));
-    min-height: calc(100cqw / var(--backdrop-ratio, 1.7778) - var(--header-h));
-    padding: 20px 16px 18px;
-  }
-
-  .hero-actions {
-    justify-content: stretch;
-
-    > .replica-btn {
-      flex: 1 1 0%;
-    }
-  }
-
-  .hero-inner {
-    flex-direction: column;
-  }
-
-  .poster {
-    width: 132px;
-  }
-
-  .detail-body {
-    padding: 16px;
-  }
-
   .movie-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 10px;

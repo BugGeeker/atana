@@ -19,7 +19,7 @@
         <form class="form" @submit.prevent="submit">
           <label v-if="mode !== 'login'" class="field">
             <span>显示名称</span>
-            <input
+            <gk-input
               v-model="displayName"
               class="input"
               :placeholder="mode === 'setup' ? '留空则使用“管理员”' : '展示给其他用户的名称'"
@@ -27,7 +27,7 @@
           </label>
           <label class="field">
             <span>用户名</span>
-            <input
+            <gk-input
               v-model="username"
               class="input"
               autocomplete="username"
@@ -37,7 +37,7 @@
           </label>
           <label class="field">
             <span>密码</span>
-            <input
+            <gk-input
               v-model="password"
               class="input"
               type="password"
@@ -48,7 +48,7 @@
           </label>
           <label v-if="mode === 'setup'" class="field">
             <span>确认密码</span>
-            <input
+            <gk-input
               v-model="confirmPassword"
               class="input"
               type="password"
@@ -60,14 +60,14 @@
 
           <p v-if="error" class="dialog-note error">{{ error }}</p>
 
-          <button class="replica-btn primary submit" type="submit" :disabled="busy">
+          <gk-button class="replica-btn primary submit" type="submit" :disabled="busy">
             {{ busy ? '请稍候…' : submitLabel }}
-          </button>
+          </gk-button>
         </form>
 
-        <button v-if="mode !== 'setup'" class="switch-mode" type="button" @click="toggleMode">
+        <gk-button v-if="mode !== 'setup'" class="switch-mode" type="button" @click="toggleMode">
           {{ mode === 'login' ? '没有账号？注册新用户' : '已有账号？返回登录' }}
-        </button>
+        </gk-button>
       </template>
     </div>
     <p class="foot">Atana · Go + Hertz + MySQL + Redis + MQ · Vue3 + TypeScript + Pinia</p>

@@ -3,14 +3,14 @@
     <div class="toolbar">
       <div class="search-box">
         <Icon name="search" :size="15" />
-        <input
+        <gk-input
           v-model="keyword"
           class="input"
           placeholder="搜索演员中文名或原名…"
           @keydown.enter="load"
         />
       </div>
-      <button type="button" class="replica-btn small" @click="load">搜索</button>
+      <gk-button type="button" class="replica-btn small" @click="load">搜索</gk-button>
       <span class="count">共 <b>{{ actors.length }}</b> 位演职人员</span>
     </div>
 
@@ -22,7 +22,7 @@
       <span><Icon name="alert" :size="24" /></span>
       <p>加载失败</p>
       <small>{{ error }}</small>
-      <button type="button" class="replica-btn primary" @click="load">重试</button>
+      <gk-button type="button" class="replica-btn primary" @click="load">重试</gk-button>
     </div>
     <template v-else>
       <div v-if="actors.length" class="actor-grid">
@@ -38,21 +38,21 @@
                 {{ actor.name_original }}
               </small>
             </div>
-            <span class="badge blue">{{ actor.movie_count }} 部影片</span>
+            <gk-badge class="badge blue">{{ actor.movie_count }} 部影片</gk-badge>
           </div>
           <div v-if="actor.characters.length" class="characters">
-            <span v-for="role in actor.characters.slice(0, 3)" :key="role" class="char-chip" :title="role">
+            <gk-badge v-for="role in actor.characters.slice(0, 3)" :key="role" class="char-chip" :title="role">
               饰 {{ role }}
-            </span>
+            </gk-badge>
             <span v-if="actor.characters.length > 3" class="char-more">
               +{{ actor.characters.length - 3 }}
             </span>
           </div>
           <div v-if="auth.isAdmin" class="card-actions">
-            <button type="button" class="icon-btn" title="编辑演员" aria-label="编辑演员" @click="openEdit(actor)">
+            <gk-button type="button" class="icon-btn" title="编辑演员" aria-label="编辑演员" @click="openEdit(actor)">
               <Icon name="edit" :size="14" />
-            </button>
-            <button
+            </gk-button>
+            <gk-button
               type="button"
               class="icon-btn danger"
               title="删除演员"
@@ -60,7 +60,7 @@
               @click="removeActor(actor)"
             >
               <Icon name="trash" :size="14" />
-            </button>
+            </gk-button>
           </div>
         </article>
       </div>
@@ -75,24 +75,24 @@
       <form class="actor-form" @submit.prevent="save">
         <label class="field">
           <span>头像地址</span>
-          <input v-model="form.avatar" class="input" placeholder="https://..." />
+          <gk-input v-model="form.avatar" class="input" placeholder="https://..." />
         </label>
         <label class="field">
           <span>中文名</span>
-          <input v-model="form.name_cn" class="input" placeholder="如 林夏" />
+          <gk-input v-model="form.name_cn" class="input" placeholder="如 林夏" />
         </label>
         <label class="field">
           <span>原名</span>
-          <input v-model="form.name_original" class="input" placeholder="如 Lin Xia" />
+          <gk-input v-model="form.name_original" class="input" placeholder="如 Lin Xia" />
         </label>
         <p class="dialog-note">中文名与原名至少填写一项。</p>
         <p v-if="formError" class="dialog-note error">{{ formError }}</p>
       </form>
       <template #footer>
-        <button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</button>
-        <button type="button" class="replica-btn primary" :disabled="saving" @click="save">
+        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</gk-button>
+        <gk-button type="button" class="replica-btn primary" :disabled="saving" @click="save">
           {{ saving ? '保存中…' : '保存' }}
-        </button>
+        </gk-button>
       </template>
     </ModalDialog>
   </section>

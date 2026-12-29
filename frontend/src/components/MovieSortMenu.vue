@@ -1,6 +1,6 @@
 <template>
   <div ref="root" class="sort-wrap">
-    <button
+    <gk-button
       type="button"
       class="tool"
       :class="{ on: menuOpen }"
@@ -10,9 +10,9 @@
     >
       {{ currentLabel }}
       <Icon name="chevronDown" :size="13" />
-    </button>
+    </gk-button>
     <div v-if="menuOpen" class="sort-menu" role="menu">
-      <button
+      <gk-button
         v-for="field in fields"
         :key="field.value"
         type="button"
@@ -23,9 +23,9 @@
       >
         {{ field.label }}
         <Icon v-if="sort === field.value" name="check" :size="14" class="sort-check" />
-      </button>
+      </gk-button>
       <div class="sort-sep" aria-hidden="true" />
-      <button
+      <gk-button
         v-for="direction in directions"
         :key="direction.value"
         type="button"
@@ -36,7 +36,7 @@
       >
         {{ direction.label }}
         <Icon v-if="order === direction.value" name="check" :size="14" class="sort-check" />
-      </button>
+      </gk-button>
     </div>
   </div>
 </template>
