@@ -1,6 +1,5 @@
 <template>
   <div class="atana-app">
-    <IconSprite />
     <RouterView v-if="blank" />
     <template v-else>
       <AppHeader />
@@ -34,7 +33,6 @@ import { RouterView, useRoute } from 'vue-router'
 import AppHeader from './components/AppHeader.vue'
 import AppSidebar from './components/AppSidebar.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
-import IconSprite from './components/IconSprite.vue'
 import { useUiStore } from './stores/ui'
 
 const route = useRoute()
