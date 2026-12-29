@@ -57,7 +57,7 @@
                   :disabled="testingId === storage.id"
                   @click="testStorage(storage)"
                 >
-                  <Icon name="wave" :size="12" />
+                  <Icon name="music" :size="12" />
                   {{ testingId === storage.id ? '测试中…' : '测试' }}
                 </gk-button>
                 <gk-button type="button" class="replica-btn small" @click="openEdit(storage)">

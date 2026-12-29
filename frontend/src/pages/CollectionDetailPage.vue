@@ -12,8 +12,8 @@
         <p>合集加载失败</p>
         <small>{{ error }}</small>
         <div class="error-actions">
-          <button type="button" class="replica-btn" @click="goBack">返回合集</button>
-          <button type="button" class="replica-btn primary" @click="load">重试</button>
+          <GkButton type="button" class="replica-btn" @click="goBack">返回合集</GkButton>
+          <GkButton type="button" class="replica-btn primary" @click="load">重试</GkButton>
         </div>
       </div>
 
@@ -46,7 +46,7 @@
               />
             </div>
             <div v-else class="empty-state">
-              <span><Icon name="film" :size="26" /></span>
+              <span><Icon name="movie" :size="26" /></span>
               <h3>合集中暂无影片</h3>
             </div>
           </div>
@@ -76,6 +76,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
+import GkButton from '../components/geek-ui/GkButton.vue'
 import MovieCard from '../components/MovieCard.vue'
 import MovieFormDialog from '../components/MovieFormDialog.vue'
 import PlayerDialog from '../components/PlayerDialog.vue'

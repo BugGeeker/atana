@@ -57,7 +57,7 @@
                   :disabled="testingId === source.id"
                   @click="testSource(source)"
                 >
-                  <Icon name="wave" :size="12" />
+                  <Icon name="music" :size="12" />
                   {{ testingId === source.id ? '测试中…' : '测试' }}
                 </gk-button>
                 <gk-button type="button" class="replica-btn small" @click="openEdit(source)">

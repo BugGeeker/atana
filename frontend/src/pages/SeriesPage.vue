@@ -4,7 +4,7 @@
       <form class="search" @submit.prevent="applySearch">
         <Icon name="search" :size="14" />
         <input v-model="keyword" class="input" type="search" placeholder="搜索剧名" />
-        <button type="submit" class="replica-btn small">搜索</button>
+        <GkButton type="submit" class="replica-btn small">搜索</GkButton>
       </form>
       <div class="bar-end">
         <span class="result"
@@ -22,7 +22,7 @@
       <span><Icon name="alert" :size="24" /></span>
       <p>剧集加载失败</p>
       <small>{{ error }}</small>
-      <button type="button" class="replica-btn primary" @click="load">重试</button>
+      <GkButton type="button" class="replica-btn primary" @click="load">重试</GkButton>
     </div>
 
     <template v-else-if="items.length">
@@ -62,7 +62,7 @@
       </div>
 
       <div class="pagination">
-        <button
+        <GkButton
           type="button"
           class="replica-btn"
           :disabled="page <= 1 || loading"
@@ -70,9 +70,9 @@
         >
           <Icon name="chevronLeft" :size="14" />
           上一页
-        </button>
+        </GkButton>
         <span class="page-info">第 {{ page }} / {{ totalPages }} 页</span>
-        <button
+        <GkButton
           type="button"
           class="replica-btn"
           :disabled="page >= totalPages || loading"
@@ -80,7 +80,7 @@
         >
           下一页
           <Icon name="chevronRight" :size="14" />
-        </button>
+        </GkButton>
       </div>
     </template>
 
@@ -94,14 +94,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
+import GkButton from '../components/geek-ui/GkButton.vue'
 import { seriesApi } from '../services/api'
 import type { Series } from '../types'
 import { avatarInitial, mediaUrl } from '../utils/format'
 
 const router = useRouter()
+const route = useRoute()
 const pageSize = 24
 const items = ref<Series[]>([])
 const total = ref(0)
@@ -119,6 +121,9 @@ async function load() {
   try {
     const params: Record<string, string | number> = { page: page.value, page_size: pageSize }
     if (appliedKeyword.value) params.query = appliedKeyword.value
+    if (typeof route.query.library_id === 'string' && route.query.library_id) {
+      params.library_id = route.query.library_id
+    }
     const result = await seriesApi.list(params)
     items.value = result.items
     total.value = result.total
@@ -145,6 +150,14 @@ function goPage(target: number) {
 function goDetail(id: number) {
   void router.push({ name: 'series-detail', params: { id } })
 }
+
+watch(
+  () => route.query.library_id,
+  () => {
+    page.value = 1
+    void load()
+  },
+)
 
 onMounted(load)
 </script>

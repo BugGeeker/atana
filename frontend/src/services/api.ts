@@ -116,6 +116,10 @@ export const moviesApi = {
     })
     return data.item
   },
+  async strmTarget(id: number) {
+    const { data } = await http.get<{ url: string }>(`/api/movies/${id}/strm-target`)
+    return data.url
+  },
   embeddedSubtitleUrl(id: number, index: number, token: string) {
     return `/api/movies/${id}/embedded-subtitles/${index}?token=${encodeURIComponent(token)}`
   },

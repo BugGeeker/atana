@@ -1,9 +1,10 @@
 <template>
   <section class="page">
     <div class="toolbar">
-      <button
+      <GkButton
         ref="filterBtnRef"
         type="button"
+        shape="round"
         class="tool"
         :class="{ on: filterCount > 0 || filterOpen }"
         @click="filterOpen = !filterOpen"
@@ -12,23 +13,24 @@
         筛选
         <b v-if="filterCount">{{ filterCount }}</b>
         <Icon name="chevronDown" :size="13" />
-      </button>
+      </GkButton>
 
       <MovieSortMenu :sort="sort" :order="order" @update="updateSort" />
 
       <div v-if="activeChips.length" class="chips">
-        <button
+        <GkButton
           v-for="chip in activeChips"
           :key="chip.key"
           type="button"
           class="chip"
+          shape="round"
           :title="`移除筛选：${chip.label}`"
           @click="removeChip(chip.key)"
         >
           <Icon :name="chip.icon" :size="13" />
           <span class="chip-label">{{ chip.label }}</span>
           <Icon name="close" :size="12" />
-        </button>
+        </GkButton>
       </div>
 
       <div class="bar-end">
@@ -60,7 +62,7 @@
       <span><Icon name="alert" :size="24" /></span>
       <p>影片加载失败</p>
       <small>{{ error }}</small>
-      <button type="button" class="replica-btn primary" @click="load">重试</button>
+      <GkButton type="button" class="replica-btn primary" @click="load">重试</GkButton>
     </div>
 
     <template v-else-if="items.length">
@@ -76,7 +78,7 @@
       </div>
 
       <div class="pagination">
-        <button
+        <GkButton
           type="button"
           class="replica-btn"
           :disabled="page <= 1 || loading"
@@ -84,9 +86,9 @@
         >
           <Icon name="chevronLeft" :size="14" />
           上一页
-        </button>
+        </GkButton>
         <span class="page-info">第 {{ page }} / {{ totalPages }} 页</span>
-        <button
+        <GkButton
           type="button"
           class="replica-btn"
           :disabled="page >= totalPages || loading"
@@ -94,7 +96,7 @@
         >
           下一页
           <Icon name="chevronRight" :size="14" />
-        </button>
+        </GkButton>
       </div>
     </template>
 
@@ -103,7 +105,7 @@
       <h3>没有符合条件的影片</h3>
       <p>尝试调整搜索关键词或清空筛选条件。</p>
       <div class="empty-actions">
-        <button type="button" class="replica-btn" @click="resetAll">清空条件</button>
+        <GkButton type="button" class="replica-btn" @click="resetAll">清空条件</GkButton>
       </div>
     </div>
 
@@ -129,6 +131,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import Icon from '../components/Icon.vue'
+import GkButton from '../components/geek-ui/GkButton.vue'
 import MovieCard from '../components/MovieCard.vue'
 import MovieFilterPanel from '../components/MovieFilterPanel.vue'
 import MovieFormDialog from '../components/MovieFormDialog.vue'
@@ -213,7 +216,7 @@ const activeChips = computed<FilterChip[]>(() => {
     chips.push({ key: 'video_range', label: `动态范围：${filters.video_range}`, icon: 'sparkles' })
   }
   if (filters.audio_spec) {
-    chips.push({ key: 'audio_spec', label: `音频：${filters.audio_spec}`, icon: 'wave' })
+    chips.push({ key: 'audio_spec', label: `音频：${filters.audio_spec}`, icon: 'music' })
   }
   if (filters.country) {
     chips.push({ key: 'country', label: `国家：${filters.country}`, icon: 'globe' })
@@ -241,6 +244,7 @@ const activeChips = computed<FilterChip[]>(() => {
 function syncQueryFromRoute() {
   const query = route.query.query
   filters.query = typeof query === 'string' ? query : ''
+  filters.favorite = route.query.favorite === 'yes' ? 'yes' : ''
 }
 
 async function loadOptions() {
@@ -270,6 +274,9 @@ async function load() {
       order: order.value,
     }
     if (filters.query.trim()) params.query = filters.query.trim()
+    if (typeof route.query.library_id === 'string' && route.query.library_id) {
+      params.library_id = route.query.library_id
+    }
     if (filters.category_id) params.category_id = filters.category_id
     if (filters.resolution) params.resolution = filters.resolution
     if (filters.video_range) params.video_range = filters.video_range
@@ -294,7 +301,7 @@ async function load() {
 }
 
 watch(
-  () => route.query.query,
+  () => [route.query.query, route.query.favorite, route.query.library_id],
   () => {
     syncQueryFromRoute()
     page.value = 1
