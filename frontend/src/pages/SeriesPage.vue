@@ -61,27 +61,16 @@
         </article>
       </div>
 
-      <div class="pagination">
-        <GkButton
-          type="button"
-          class="replica-btn"
-          :disabled="page <= 1 || loading"
-          @click="goPage(page - 1)"
-        >
-          <Icon name="chevronLeft" :size="14" />
-          上一页
-        </GkButton>
-        <span class="page-info">第 {{ page }} / {{ totalPages }} 页</span>
-        <GkButton
-          type="button"
-          class="replica-btn"
-          :disabled="page >= totalPages || loading"
-          @click="goPage(page + 1)"
-        >
-          下一页
-          <Icon name="chevronRight" :size="14" />
-        </GkButton>
+      <div v-if="page < totalPages" ref="loadMoreRef" class="load-more">
+        <span v-if="loadingMore" class="spinner" />
+        <template v-else>
+          <span v-if="loadMoreError" class="load-error">{{ loadMoreError }}</span>
+          <GkButton type="button" class="replica-btn" @click="loadMore">
+            {{ loadMoreError ? '重试加载' : '继续加载' }}
+          </GkButton>
+        </template>
       </div>
+      <p v-else class="load-end">已显示全部剧集</p>
     </template>
 
     <div v-else class="empty-state">
@@ -94,7 +83,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import GkButton from '../components/geek-ui/GkButton.vue'
@@ -111,27 +100,54 @@ const page = ref(1)
 const keyword = ref('')
 const appliedKeyword = ref('')
 const loading = ref(true)
+const loadingMore = ref(false)
+const loadMoreError = ref('')
+const loadMoreRef = ref<HTMLElement | null>(null)
 const error = ref('')
+let observer: IntersectionObserver | null = null
+let requestId = 0
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 
-async function load() {
-  loading.value = true
-  error.value = ''
+async function load(append = false) {
+  if (append && (loading.value || loadingMore.value || page.value >= totalPages.value)) return
+  const currentRequest = ++requestId
+  if (append) {
+    loadingMore.value = true
+    loadMoreError.value = ''
+  } else {
+    loading.value = true
+    loadingMore.value = false
+    loadMoreError.value = ''
+    error.value = ''
+  }
   try {
-    const params: Record<string, string | number> = { page: page.value, page_size: pageSize }
+    const targetPage = append ? page.value + 1 : page.value
+    const params: Record<string, string | number> = { page: targetPage, page_size: pageSize }
     if (appliedKeyword.value) params.query = appliedKeyword.value
     if (typeof route.query.library_id === 'string' && route.query.library_id) {
       params.library_id = route.query.library_id
     }
     const result = await seriesApi.list(params)
-    items.value = result.items
+    if (currentRequest !== requestId) return
+    items.value = append ? [...items.value, ...result.items] : result.items
+    page.value = targetPage
     total.value = result.total
   } catch (err) {
-    error.value = (err as Error).message
+    if (currentRequest === requestId) {
+      if (append) loadMoreError.value = (err as Error).message
+      else error.value = (err as Error).message
+    }
   } finally {
-    loading.value = false
+    if (currentRequest === requestId) {
+      loading.value = false
+      loadingMore.value = false
+    }
   }
+}
+
+function loadMore() {
+  void load(true)
 }
 
 function applySearch() {
@@ -140,16 +156,14 @@ function applySearch() {
   void load()
 }
 
-function goPage(target: number) {
-  if (target < 1 || target > totalPages.value) return
-  page.value = target
-  void load()
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-}
-
 function goDetail(id: number) {
   void router.push({ name: 'series-detail', params: { id } })
 }
+
+watch(loadMoreRef, (element) => {
+  observer?.disconnect()
+  if (element && observer) observer.observe(element)
+})
 
 watch(
   () => route.query.library_id,
@@ -159,7 +173,18 @@ watch(
   },
 )
 
-onMounted(load)
+onMounted(() => {
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) loadMore()
+    },
+    { rootMargin: '300px' },
+  )
+  if (loadMoreRef.value) observer.observe(loadMoreRef.value)
+  void load()
+})
+
+onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <style scoped lang="scss">
@@ -279,18 +304,20 @@ onMounted(load)
   }
 }
 
-.pagination {
+.load-more,
+.load-end {
   display: flex;
+  min-height: 48px;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  padding: 6px 0 4px;
-}
-
-.page-info {
+  gap: 10px;
+  margin: 8px 0;
   color: var(--muted);
   font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
+}
+
+.load-error {
+  color: var(--danger);
 }
 
 @include mobile {

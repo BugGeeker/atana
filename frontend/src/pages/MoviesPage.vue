@@ -77,27 +77,16 @@
         />
       </div>
 
-      <div class="pagination">
-        <GkButton
-          type="button"
-          class="replica-btn"
-          :disabled="page <= 1 || loading"
-          @click="goPage(page - 1)"
-        >
-          <Icon name="chevronLeft" :size="14" />
-          上一页
-        </GkButton>
-        <span class="page-info">第 {{ page }} / {{ totalPages }} 页</span>
-        <GkButton
-          type="button"
-          class="replica-btn"
-          :disabled="page >= totalPages || loading"
-          @click="goPage(page + 1)"
-        >
-          下一页
-          <Icon name="chevronRight" :size="14" />
-        </GkButton>
+      <div v-if="page < totalPages" ref="loadMoreRef" class="load-more">
+        <span v-if="loadingMore" class="spinner" />
+        <template v-else>
+          <span v-if="loadMoreError" class="load-error">{{ loadMoreError }}</span>
+          <GkButton type="button" class="replica-btn" @click="loadMore">
+            {{ loadMoreError ? '重试加载' : '继续加载' }}
+          </GkButton>
+        </template>
       </div>
+      <p v-else class="load-end">已显示全部影片</p>
     </template>
 
     <div v-else class="empty-state">
@@ -151,7 +140,12 @@ const items = ref<Movie[]>([])
 const total = ref(0)
 const page = ref(1)
 const loading = ref(true)
+const loadingMore = ref(false)
+const loadMoreError = ref('')
+const loadMoreRef = ref<HTMLElement | null>(null)
 const error = ref('')
+let observer: IntersectionObserver | null = null
+let requestId = 0
 const libraries = ref<Library[]>([])
 const categories = ref<Category[]>([])
 const facets = reactive({ countries: [] as string[], years: [] as string[] })
@@ -263,12 +257,22 @@ async function loadOptions() {
   }
 }
 
-async function load() {
-  loading.value = true
-  error.value = ''
+async function load(append = false) {
+  if (append && (loading.value || loadingMore.value || page.value >= totalPages.value)) return
+  const currentRequest = ++requestId
+  if (append) {
+    loadingMore.value = true
+    loadMoreError.value = ''
+  } else {
+    loading.value = true
+    loadingMore.value = false
+    loadMoreError.value = ''
+    error.value = ''
+  }
   try {
+    const targetPage = append ? page.value + 1 : page.value
     const params: Record<string, string | number> = {
-      page: page.value,
+      page: targetPage,
       page_size: pageSize,
       sort: sort.value,
       order: order.value,
@@ -286,18 +290,25 @@ async function load() {
     if (filters.watched) params.watched = filters.watched
     if (filters.favorite) params.favorite = filters.favorite
     const result = await moviesApi.list(params)
-    items.value = result.items
+    if (currentRequest !== requestId) return
+    items.value = append ? [...items.value, ...result.items] : result.items
+    page.value = targetPage
     total.value = result.total
-    if (page.value > totalPages.value && total.value > 0) {
-      page.value = totalPages.value
-      await load()
-      return
-    }
   } catch (err) {
-    error.value = (err as Error).message
+    if (currentRequest === requestId) {
+      if (append) loadMoreError.value = (err as Error).message
+      else error.value = (err as Error).message
+    }
   } finally {
-    loading.value = false
+    if (currentRequest === requestId) {
+      loading.value = false
+      loadingMore.value = false
+    }
   }
+}
+
+function loadMore() {
+  void load(true)
 }
 
 watch(
@@ -374,13 +385,6 @@ function resetAll() {
   void load()
 }
 
-function goPage(target: number) {
-  if (target < 1 || target > totalPages.value) return
-  page.value = target
-  void load()
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-}
-
 function openEdit(movie: Movie) {
   editingMovie.value = movie
   formOpen.value = true
@@ -422,14 +426,27 @@ function onDocumentKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') filterOpen.value = false
 }
 
+watch(loadMoreRef, (element) => {
+  observer?.disconnect()
+  if (element && observer) observer.observe(element)
+})
+
 onMounted(async () => {
   document.addEventListener('mousedown', onDocumentMouseDown)
   document.addEventListener('keydown', onDocumentKeydown)
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) loadMore()
+    },
+    { rootMargin: '300px' },
+  )
+  if (loadMoreRef.value) observer.observe(loadMoreRef.value)
   syncQueryFromRoute()
   await Promise.all([loadOptions(), load()])
 })
 
 onBeforeUnmount(() => {
+  observer?.disconnect()
   document.removeEventListener('mousedown', onDocumentMouseDown)
   document.removeEventListener('keydown', onDocumentKeydown)
 })
@@ -475,18 +492,20 @@ onBeforeUnmount(() => {
   gap: 16px;
 }
 
-.pagination {
+.load-more,
+.load-end {
   display: flex;
+  min-height: 48px;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  padding: 6px 0 4px;
-}
-
-.page-info {
+  gap: 10px;
+  margin: 8px 0;
   color: var(--muted);
   font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
+}
+
+.load-error {
+  color: var(--danger);
 }
 
 .empty-actions {
@@ -499,7 +518,6 @@ onBeforeUnmount(() => {
     grid-template-columns: repeat(2, 1fr);
     gap: 10px;
   }
-
 
   .bar-end {
     margin-left: 0;
