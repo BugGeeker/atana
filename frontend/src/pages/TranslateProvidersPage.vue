@@ -93,7 +93,7 @@
                   :disabled="testingId === provider.id"
                   @click="testProvider(provider)"
                 >
-                  <Icon name="wave" :size="12" />
+                  <Icon name="music" :size="12" />
                   {{ testingId === provider.id ? '测试中…' : '测试' }}
                 </gk-button>
                 <gk-button type="button" class="replica-btn small" @click="openEdit(provider)">

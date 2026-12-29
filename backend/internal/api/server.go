@@ -89,6 +89,7 @@ func (s *Server) Register(h *server.Hertz) {
 	get("/movies/:id/embedded-subtitles", s.listEmbeddedSubtitles)
 	get("/movies/:id/audio-tracks", s.listAudioTracks)
 	get("/movies/:id/playback-info", s.getPlaybackInfo)
+	get("/movies/:id/strm-target", s.getStrmTarget)
 	get("/movies/:id/embedded-subtitles/:index", s.embeddedSubtitleFile)
 	post("/movies/:id/subtitles/search", s.searchSubtitles)
 	post("/movies/:id/subtitles/download", s.downloadSubtitle)

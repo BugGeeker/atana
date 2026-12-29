@@ -6,12 +6,12 @@
         <p>媒体库、影片元数据、字幕与翻译服务的整体运行情况</p>
       </div>
       <div class="page-actions">
-        <button type="button" class="replica-btn" :disabled="loading" @click="load">
+        <GkButton type="button" class="replica-btn" :disabled="loading" @click="load">
           <Icon name="refresh" :size="14" />
           刷新
-        </button>
+        </GkButton>
         <RouterLink class="replica-btn primary" to="/movies">
-          <Icon name="film" :size="14" />
+          <Icon name="movie" :size="14" />
           进入影片库
         </RouterLink>
       </div>
@@ -24,7 +24,7 @@
     <div v-else-if="error" class="error-state">
       <span><Icon name="alert" :size="24" /></span>
       <p>{{ error }}</p>
-      <button type="button" class="replica-btn primary" @click="load">重试</button>
+      <GkButton type="button" class="replica-btn primary" @click="load">重试</GkButton>
     </div>
     <template v-else-if="stats">
       <div class="stats-grid">
@@ -71,7 +71,7 @@
         />
       </div>
       <div v-else class="empty-state">
-        <span><Icon name="film" :size="26" /></span>
+        <span><Icon name="movie" :size="26" /></span>
         <h3>还没有影片</h3>
         <p>前往媒体库扫描本地文件，影片将自动入库。</p>
         <RouterLink class="replica-btn primary" to="/libraries">前往媒体库</RouterLink>
@@ -99,6 +99,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import Icon from '../components/Icon.vue'
+import GkButton from '../components/geek-ui/GkButton.vue'
 import MovieCard from '../components/MovieCard.vue'
 import MovieFormDialog from '../components/MovieFormDialog.vue'
 import PlayerDialog from '../components/PlayerDialog.vue'
@@ -125,7 +126,7 @@ const cards = computed(() => {
   if (!value) return []
   const totalVideos = value.movies + value.episodes
   return [
-    { label: '影片总数', value: value.movies, icon: 'film', tone: 'accent' },
+    { label: '影片总数', value: value.movies, icon: 'movie', tone: 'accent' },
     { label: '剧集', value: value.series, icon: 'monitor', tone: 'blue' },
     { label: '单集文件', value: value.episodes, icon: 'collection', tone: 'purple' },
     {

@@ -12,8 +12,8 @@
         <p>影片加载失败</p>
         <small>{{ error }}</small>
         <div class="error-actions">
-          <button type="button" class="replica-btn" @click="goBack">返回</button>
-          <button type="button" class="replica-btn primary" @click="load">重试</button>
+          <GkButton type="button" class="replica-btn" @click="goBack">返回</GkButton>
+          <GkButton type="button" class="replica-btn primary" @click="load">重试</GkButton>
         </div>
       </div>
 
@@ -72,7 +72,7 @@
               class="play-btn"
               @click="openPlayer('direct')"
             >
-              <template #icon><Icon name="play" :size="24" filled /></template>
+              <template #icon><Icon name="playerPlayFilled" :size="24" filled /></template>
               播放
             </GkButton>
             <GkButton
@@ -274,17 +274,17 @@
         </span>
       </label>
       <template #footer>
-        <button type="button" class="replica-btn" :disabled="deleting" @click="closeDelete">
+        <GkButton type="button" class="replica-btn" :disabled="deleting" @click="closeDelete">
           取消
-        </button>
-        <button
+        </GkButton>
+        <GkButton
           type="button"
           class="replica-btn danger"
           :disabled="deleting"
           @click="confirmDelete"
         >
           {{ deleting ? '正在删除…' : '删除' }}
-        </button>
+        </GkButton>
       </template>
     </ModalDialog>
   </section>

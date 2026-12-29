@@ -2,10 +2,10 @@
   <section class="page">
     <div class="page-head">
       <div class="page-actions">
-        <button type="button" class="replica-btn primary" @click="openCreate">
+        <GkButton type="button" class="replica-btn primary" @click="openCreate">
           <Icon name="plus" :size="14" />
           添加用户
-        </button>
+        </GkButton>
       </div>
     </div>
 
@@ -56,11 +56,11 @@
             <td class="muted">{{ formatDate(user.created_at) }}</td>
             <td>
               <div class="actions">
-                <button type="button" class="replica-btn small" @click="openEdit(user)">
+                <GkButton type="button" class="replica-btn small" @click="openEdit(user)">
                   <Icon name="edit" :size="12" />
                   编辑
-                </button>
-                <button
+                </GkButton>
+                <GkButton
                   v-if="user.id !== auth.user?.id"
                   type="button"
                   class="replica-btn small danger"
@@ -68,7 +68,7 @@
                 >
                   <Icon name="trash" :size="12" />
                   删除
-                </button>
+                </GkButton>
               </div>
             </td>
           </tr>
@@ -137,10 +137,10 @@
         <p v-if="formError" class="dialog-note error">{{ formError }}</p>
       </form>
       <template #footer>
-        <button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</button>
-        <button type="button" class="replica-btn primary" :disabled="saving" @click="save">
+        <GkButton type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</GkButton>
+        <GkButton type="button" class="replica-btn primary" :disabled="saving" @click="save">
           {{ saving ? '保存中…' : '保存' }}
-        </button>
+        </GkButton>
       </template>
     </ModalDialog>
   </section>
@@ -149,6 +149,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import Icon from '../components/Icon.vue'
+import GkButton from '../components/geek-ui/GkButton.vue'
 import ModalDialog from '../components/ModalDialog.vue'
 import { librariesApi, usersApi } from '../services/api'
 import { useAuthStore } from '../stores/auth'

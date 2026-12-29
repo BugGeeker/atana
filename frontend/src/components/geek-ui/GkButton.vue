@@ -24,7 +24,7 @@ const props = withDefaults(
     class="gk-button"
     :class="[`is-${variant}`, `is-${size}`, `is-${shape}`, { 'is-loading': loading }]"
     :type="type"
-    :disabled="props.loading || $attrs.disabled !== undefined"
+    :disabled="props.loading || Boolean($attrs.disabled)"
     :aria-busy="loading || undefined"
     v-bind="$attrs"
   >

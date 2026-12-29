@@ -24,6 +24,7 @@
 
 - 使用 Vue 3、TypeScript、Vue Router、Pinia、Axios、SCSS 与 Vite；沿用现有 `<script setup lang="ts">`、组件和状态组织方式。
 - 页面放在 `src/pages/`，复用组件放在 `src/components/`，路由放在 `src/router/`，API 请求封装放在 `src/services/`，共享类型放在 `src/types/`，全局状态放在 `src/stores/`。
+- 图标统一使用<Icon>组件封装的table-icons，如果需要的图标未在Icons组件中列出，则新增
 - API 请求统一使用 `src/services/http.ts` 的 Axios 实例；领域请求与响应类型集中维护，避免页面直接拼接重复请求细节或使用无类型的响应数据。
 - 页面负责视图与交互，跨页面共享状态放 Pinia；复用已有对话框、表单与确认组件。异步操作应呈现加载/失败状态，并在成功后更新相关状态或导航。
 - 权限相关界面可按当前用户角色隐藏管理操作，但这只是体验层控制，必须与后端权限校验配套。

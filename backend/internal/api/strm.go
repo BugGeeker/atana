@@ -20,6 +20,7 @@ import (
 	"atana/internal/providers"
 
 	"github.com/cloudwego/hertz/pkg/app"
+	"github.com/cloudwego/hertz/pkg/common/utils"
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
 )
 
@@ -139,6 +140,42 @@ func resolveStrmStoragePath(strmPath, target string) (rel, rootRel string) {
 		rootRel = ""
 	}
 	return rel, rootRel
+}
+
+func (s *Server) getStrmTarget(c *app.RequestContext) {
+	movie, found := s.movieForSubtitleRequest(c)
+	if !found {
+		return
+	}
+	if !isStrmFile(movie.FilePath) {
+		fail(c, consts.StatusBadRequest, "该影片不是 STRM 文件")
+		return
+	}
+	var library model.Library
+	if err := s.db.First(&library, movie.LibraryID).Error; err != nil {
+		fail(c, consts.StatusNotFound, "影片所属媒体库不存在")
+		return
+	}
+	var storage model.Storage
+	if err := s.db.First(&storage, library.StorageID).Error; err != nil {
+		fail(c, consts.StatusNotFound, "媒体库绑定的存储不存在")
+		return
+	}
+	adapter, err := providers.BuildStorageAdapter(storage)
+	if err != nil {
+		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	target, err := readStrmTarget(context.Background(), adapter, movie.FilePath)
+	if err != nil {
+		fail(c, consts.StatusBadGateway, err.Error())
+		return
+	}
+	if !isRemoteMediaURL(target) {
+		fail(c, consts.StatusBadRequest, "STRM 文件未指向 HTTP 或 HTTPS 视频地址")
+		return
+	}
+	ok(c, utils.H{"url": target})
 }
 
 func (s *Server) streamStrmMovie(c *app.RequestContext, movie model.Movie, adapter providers.StorageAdapter, transcodeMode bool) {

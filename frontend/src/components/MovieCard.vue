@@ -36,7 +36,7 @@
           aria-label="播放影片"
           @click.stop="emit('play', movie)"
         >
-          <Icon name="play" :size="14" filled />
+          <Icon name="playerPlayFilled" :size="14" filled />
         </button>
         <button
           v-if="admin"

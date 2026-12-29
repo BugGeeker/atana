@@ -16,7 +16,7 @@
 
     <nav class="nav" aria-label="主导航">
       <RouterLink
-        v-for="item in items"
+        v-for="item in primaryItems"
         :key="item.to"
         class="nav-item"
         :class="{ on: isActive(item.to) }"
@@ -25,10 +25,39 @@
         @click="ui.sidebarOpen = false"
       >
         <span class="mark" aria-hidden="true">
-          <Icon :name="item.icon" :size="16" />
+          <Icon :name="item.icon" :size="17" :filled="item.icon === 'heart' && isActive(item.to)" />
         </span>
         <span class="label">{{ item.label }}</span>
-        <Icon class="chev" name="chevronRight" :size="13" />
+        <span v-if="item.count !== undefined" class="count">{{ item.count }}</span>
+      </RouterLink>
+
+      <div class="nav-heading">媒体库</div>
+      <RouterLink
+        v-for="library in libraries"
+        :key="library.id"
+        class="nav-item library-item"
+        :class="{ on: route.query.library_id === String(library.id) }"
+        :to="library.media_type === 'tv' ? { path: '/series', query: { library_id: library.id } } : { path: '/movies', query: { library_id: library.id } }"
+        @click="ui.sidebarOpen = false"
+      >
+        <span class="mark" aria-hidden="true">
+          <Icon :name="library.media_type === 'tv' ? 'monitor' : 'movie'" :size="17" />
+        </span>
+        <span class="label">{{ library.name }}</span>
+        <span class="count">{{ library.movie_count }}</span>
+      </RouterLink>
+
+      <div v-if="adminItems.length" class="nav-divider" />
+      <RouterLink
+        v-for="item in adminItems"
+        :key="item.to"
+        class="nav-item secondary-item"
+        :class="{ on: isActive(item.to) }"
+        :to="item.to"
+        @click="ui.sidebarOpen = false"
+      >
+        <span class="mark" aria-hidden="true"><Icon :name="item.icon" :size="16" /></span>
+        <span class="label">{{ item.label }}</span>
       </RouterLink>
     </nav>
 
@@ -63,48 +92,52 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import Icon from './Icon.vue'
-import { systemApi } from '../services/api'
+import { librariesApi, moviesApi, systemApi } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
-import type { Health } from '../types'
+import type { Health, Library } from '../types'
 
 const auth = useAuthStore()
 const ui = useUiStore()
 const route = useRoute()
 const health = ref<Health | null>(null)
+const libraries = ref<Library[]>([])
+const favoriteCount = ref<number | null>(null)
 
 // 详情页等子路由也保持对应主菜单高亮。
 function isActive(target: string) {
+  if (target === '/movies?favorite=yes') return route.path === '/movies' && route.query.favorite === 'yes'
+  if (target === '/movies' && route.query.favorite === 'yes') return false
   return route.path === target || route.path.startsWith(`${target}/`)
 }
 
-const items = computed(() => {
-  const base = [
-    { to: '/dashboard', label: '概览', icon: 'dashboard' },
-    { to: '/movies', label: '影片', icon: 'film' },
-    { to: '/series', label: '剧集', icon: 'monitor' },
-    { to: '/collections', label: '合集', icon: 'collection' },
-    { to: '/actors', label: '演员', icon: 'users' },
-    { to: '/categories', label: '分类', icon: 'tag' },
-    { to: '/libraries', label: '媒体库', icon: 'layers' },
-  ]
-  if (!auth.isAdmin) return base
-  return [
-    ...base,
-    { to: '/storages', label: '存储位置', icon: 'drive' },
-    { to: '/scrape-sources', label: '刮削源', icon: 'sparkles' },
-    { to: '/subtitle-sources', label: '字幕源', icon: 'subtitles' },
-    { to: '/translate', label: '翻译服务', icon: 'translate' },
-    { to: '/users', label: '用户管理', icon: 'user' },
-  ]
-})
+const primaryItems = computed(() => [
+  { to: '/dashboard', label: '首页', icon: 'home' },
+  { to: '/movies?favorite=yes', label: '收藏', icon: 'heart', count: favoriteCount.value ?? '—' },
+  { to: '/collections', label: '合集', icon: 'collection' },
+])
+
+const adminItems = computed(() =>
+  auth.isAdmin
+    ? [
+        { to: '/storages', label: '存储位置', icon: 'drive' },
+        { to: '/scrape-sources', label: '刮削源', icon: 'sparkles' },
+        { to: '/subtitle-sources', label: '字幕源', icon: 'subtitles' },
+        { to: '/translate', label: '翻译服务', icon: 'translate' },
+        { to: '/users', label: '用户管理', icon: 'user' },
+      ]
+    : [],
+)
 
 onMounted(async () => {
-  try {
-    health.value = await systemApi.health()
-  } catch {
-    health.value = null
-  }
+  const [healthResult, libraryResult, favoritesResult] = await Promise.allSettled([
+    systemApi.health(),
+    librariesApi.list(),
+    moviesApi.list({ favorite: 'yes', page: 1, page_size: 1 }),
+  ])
+  if (healthResult.status === 'fulfilled') health.value = healthResult.value
+  if (libraryResult.status === 'fulfilled') libraries.value = libraryResult.value.items
+  if (favoritesResult.status === 'fulfilled') favoriteCount.value = favoritesResult.value.total
 })
 </script>
 
@@ -129,20 +162,34 @@ onMounted(async () => {
   flex: 1 1 0%;
   flex-direction: column;
   gap: 2px;
-  padding: 12px 8px 16px;
+  padding: 12px 12px 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+}
+
+.nav-heading {
+  margin: 20px 12px 4px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.nav-divider {
+  height: 1px;
+  flex: 0 0 auto;
+  margin: 12px 8px;
+  background: var(--line);
 }
 
 .side .nav-item {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 11px;
-  min-height: 42px;
-  padding: 4px 10px 4px 6px;
-  border-radius: 10px;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 12px 4px 10px;
+  border-radius: 9px;
   color: var(--text);
   font-size: var(--text-sm);
   transition:
@@ -160,12 +207,12 @@ onMounted(async () => {
 
 .side .nav-item .mark {
   display: inline-grid;
-  width: 32px;
-  height: 32px;
+  width: 18px;
+  height: 24px;
   flex: 0 0 auto;
   place-items: center;
-  border-radius: 9px;
-  background: var(--chip);
+  border-radius: 0;
+  background: transparent;
   color: var(--muted);
   transition:
     background-color 0.12s,
@@ -175,6 +222,20 @@ onMounted(async () => {
 .side .nav-item .label {
   flex: 1 1 0%;
   font-weight: 500;
+}
+
+.count {
+  min-width: 2ch;
+  color: inherit;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.secondary-item {
+  min-height: 36px !important;
+  color: var(--muted) !important;
+  font-size: var(--text-xs) !important;
 }
 
 .side .nav-item .chev {
@@ -193,8 +254,8 @@ onMounted(async () => {
   font-weight: 600;
 
   .mark {
-    background: var(--accent);
-    color: var(--on-accent);
+    background: transparent;
+    color: var(--accent);
   }
 
   .chev {

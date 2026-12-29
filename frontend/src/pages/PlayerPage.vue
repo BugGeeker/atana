@@ -1,48 +1,29 @@
 <template>
   <main class="watch-page" @mousemove="revealControls">
-    <video
-      v-if="movie && !error"
-      ref="video"
-      class="watch-video"
-      :key="`${movie?.id}-${mode}-${transcodeOffset}`"
-      :src="streamUrl"
-      preload="metadata"
-      playsinline
-      autoplay
-      @loadedmetadata="onMetadata"
-      @timeupdate="updateProgress"
-      @durationchange="updateProgress"
-      @play="onPlay"
-      @pause="onPause"
-      @ended="onEnded"
-      @volumechange="syncVolume"
-      @error="error = '浏览器无法解码该视频流，可尝试转码播放'"
-      @click="togglePlayback"
-    >
-      <track
-        v-for="(sub, index) in subtitles"
-        :key="sub.key"
-        kind="subtitles"
-        :label="`${sub.title} (${sub.language || 'und'})`"
-        :srclang="sub.language || 'und'"
-        :src="sub.url"
-        :default="index === 0"
-      />
+    <video v-if="movie && !error" ref="video" class="watch-video" :key="`${movie?.id}-${mode}-${transcodeOffset}-${strmProxyEnabled}`"
+      :src="streamUrl" preload="metadata" playsinline autoplay @loadedmetadata="onMetadata" @timeupdate="updateProgress"
+      @durationchange="updateProgress" @play="onPlay" @pause="onPause" @ended="onEnded" @volumechange="syncVolume"
+      @error="error = '浏览器无法解码该视频流，可尝试转码播放'" @click="togglePlayback">
+      <track v-for="(sub, index) in subtitles" :key="sub.key" kind="subtitles"
+        :label="`${sub.title} (${sub.language || 'und'})`" :srclang="sub.language || 'und'" :src="sub.url"
+        :default="index === 0" />
     </video>
 
     <div v-if="loading || error || !movie" class="watch-message">
       <span v-if="loading" class="spinner" />
       <h2>{{ loading ? '正在载入影片…' : '无法播放' }}</h2>
       <p v-if="error">{{ error }}</p>
-      <button v-if="error" class="watch-action" @click="retry">重试</button>
+      <GkButton v-if="error" class="watch-action" @click="retry">重试</GkButton>
     </div>
 
     <div class="watch-shade" :class="{ visible: controlsVisible || infoOpen || settingsOpen }">
-      <button v-if="muted && playing" class="enable-sound" @click.stop="enableSound">
+      <GkButton v-if="muted && playing" class="enable-sound" @click.stop="enableSound">
         <Icon name="volume" :size="18" /> 点击开启声音
-      </button>
+      </GkButton>
       <header class="watch-top">
-        <button class="watch-icon back-button" aria-label="返回" @click="goBack"><Icon name="arrowLeft" :size="20" /></button>
+        <GkButton class="watch-icon back-button" aria-label="返回" @click="goBack">
+          <Icon name="arrowLeft" :size="20" />
+        </GkButton>
         <div class="watch-brand">
           <img v-if="logoUrl" class="watch-logo" :src="logoUrl" alt="" referrerpolicy="no-referrer" />
           <div class="watch-heading">
@@ -50,11 +31,16 @@
             <small v-if="movie?.original_title">{{ movie.original_title }}</small>
           </div>
         </div>
-        <button class="watch-icon info-button" aria-label="视频信息" @click="toggleInfo"><Icon name="info" :size="19" /></button>
+        <GkButton class="watch-icon info-button" aria-label="视频信息" @click="toggleInfo">
+          <Icon name="infoCircle" :size="19" />
+        </GkButton>
       </header>
 
       <aside v-if="infoOpen" class="info-panel">
-        <div class="panel-heading"><strong>视频信息</strong><button class="watch-icon" aria-label="关闭视频信息" @click="infoOpen = false"><Icon name="close" :size="18" /></button></div>
+        <div class="panel-heading"><strong>视频信息</strong><GkButton class="watch-icon" aria-label="关闭视频信息"
+            @click="infoOpen = false">
+            <Icon name="x" :size="18" />
+          </GkButton></div>
         <div class="info-playback-type">播放类型：{{ playbackInfo?.playback_type || fallbackPlaybackType }}</div>
         <section class="info-section">
           <h3>播放信息</h3>
@@ -68,7 +54,9 @@
           <p>文件大小：{{ formatFileSize(playbackInfo?.file_size || movie?.file_size || 0) }}</p>
           <div class="stream-columns">
             <div>
-              <h4><Icon name="film" :size="15" /> 视频</h4>
+              <h4>
+                <Icon name="movie" :size="15" /> 视频
+              </h4>
               <p>编码：{{ playbackInfo?.video_codec || '—' }}</p>
               <p>动态范围：{{ playbackInfo?.video_range || movie?.video_range || '—' }}</p>
               <p>分辨率：{{ resolutionText }}</p>
@@ -78,7 +66,9 @@
               <p>像素格式：{{ playbackInfo?.pixel_format || '—' }}</p>
             </div>
             <div>
-              <h4><Icon name="wave" :size="15" /> 音频</h4>
+              <h4>
+                <Icon name="music" :size="15" /> 音频
+              </h4>
               <p>编码：{{ playbackInfo?.audio_codec || '—' }}</p>
               <p>声道：{{ playbackInfo?.audio_channels || '—' }}</p>
               <p>码率：{{ formatBitRate(playbackInfo?.audio_bitrate) }}</p>
@@ -92,7 +82,8 @@
       <aside v-if="settingsOpen" class="settings-panel">
         <strong>播放设置</strong>
         <label>播放模式
-          <select :value="mode" @change="changeMode(($event.target as HTMLSelectElement).value as 'direct' | 'transcode')">
+          <select :value="mode"
+            @change="changeMode(($event.target as HTMLSelectElement).value as 'direct' | 'transcode')">
             <option value="direct">原视频播放</option>
             <option value="transcode">转码播放</option>
           </select>
@@ -105,44 +96,58 @@
       </aside>
 
       <footer class="watch-controls">
-        <input
-          class="seek-bar"
-          type="range"
-          min="0"
-          :max="duration || 0"
-          step="0.1"
-          :value="currentTime"
-          aria-label="播放进度"
-          @input="previewSeek"
-          @change="seek"
-        />
+        <input class="seek-bar" type="range" min="0" :max="duration || 0" step="0.1" :value="currentTime"
+          aria-label="播放进度" @input="previewSeek" @change="seek" />
         <div class="control-row">
           <div class="control-group">
-            <button class="watch-icon" :aria-label="playing ? '暂停' : '播放'" @click="togglePlayback"><Icon :name="playing ? 'pause' : 'play'" :size="19" /></button>
-            <button class="watch-icon skip" aria-label="快退 10 秒" @click="skip(-10)"><Icon name="skipBack" :size="19" /><small>10</small></button>
-            <button class="watch-icon skip" aria-label="快进 10 秒" @click="skip(10)"><Icon name="skipForward" :size="19" /><small>10</small></button>
+            <GkButton class="watch-icon" :aria-label="playing ? '暂停' : '播放'" @click="togglePlayback">
+              <Icon :name="playing ? 'playerPauseFilled' : 'playerPlayFilled'" filled :size="19" />
+            </GkButton>
+            <GkButton class="watch-icon skip" aria-label="快退 10 秒" @click="skip(-10)">
+              <Icon name="rewindBackward10" :size="19" />
+            </GkButton>
+            <GkButton class="watch-icon skip" aria-label="快进 10 秒" @click="skip(10)">
+              <Icon name="rewindForward10" :size="19" />
+            </GkButton>
             <span class="time-readout">{{ formatTime(currentTime) }} / {{ formatTime(duration) }}</span>
           </div>
           <div class="control-group right-controls">
-            <button class="watch-text" @click="cycleSpeed">{{ speed }}×</button>
-            <select class="subtitle-select" aria-label="字幕选择" :value="selectedSubtitle" @change="selectSubtitle">
-              <option value="-1">字幕关</option>
-              <option v-for="(sub, index) in subtitles" :key="sub.key" :value="index">{{ sub.title }}<template v-if="sub.language"> · {{ sub.language }}</template></option>
-            </select>
-            <select class="audio-select" aria-label="音轨选择" :value="selectedAudioIndex ?? (mode === 'transcode' ? 'default' : 'direct')" @change="selectAudio">
-              <option value="direct">原视频默认音轨</option>
-              <option value="default">默认音轨（兼容转码）</option>
-              <option v-for="track in audioTracks" :key="track.index" :value="track.index">{{ track.title }}<template v-if="track.language"> · {{ track.language }}</template></option>
-            </select>
-            <button class="watch-icon" aria-label="设置" @click="settingsOpen = !settingsOpen"><Icon name="settings" :size="19" /></button>
-            <div class="volume-control" @mouseenter="volumePopoverOpen = true" @mouseleave="volumePopoverOpen = false">
-              <button class="watch-icon" aria-label="静音/取消静音" @click="toggleMute"><Icon :name="muted || volume === 0 ? 'volumeOff' : 'volume'" :size="19" /></button>
-              <div class="volume-popover" :class="{ open: volumePopoverOpen }" @mouseenter="volumePopoverOpen = true" @mouseleave="volumePopoverOpen = false">
-                <input v-model.number="volume" class="vertical-volume" type="range" min="0" max="1" step="0.05" aria-label="音量" @input="setVolume" />
+            <GkButton v-if="isStrmMovie && strmTarget && mode === 'direct'" class="watch-icon" :aria-label="strmProxyEnabled ? '切换为 STRM 直连播放' : '切换为代理播放'" @click="toggleStrmProxy">
+              <Icon :name="strmProxyEnabled ? 'cloudDataConnection' : 'cloud'" :size="19" />
+            </GkButton>
+            <GkButton class="watch-text" @click="cycleSpeed">{{ speed }}×</GkButton>
+            <GkDropdownMenu :items="subtitleItems" placement="right" @select="selectSubtitle">
+              <template #trigger>
+                <GkButton class="watch-icon track-select" :aria-label="selectedSubtitle === '-1' ? '开启字幕' : '关闭字幕'" aria-haspopup="menu">
+                  <Icon :name="selectedSubtitle === '-1' ? 'subtitlesOff' : 'subtitles'" :size="19" />
+                </GkButton>
+              </template>
+            </GkDropdownMenu>
+            <GkDropdownMenu :items="audioItems" placement="right" @select="selectAudio">
+              <template #trigger>
+                <GkButton class="watch-icon track-select" aria-label="音轨选择" aria-haspopup="menu">
+                  <Icon name="music" :size="19" />
+                </GkButton>
+              </template>
+            </GkDropdownMenu>
+            <GkButton class="watch-icon" aria-label="设置" @click="settingsOpen = !settingsOpen">
+              <Icon name="settings" :size="19" />
+            </GkButton>
+            <div class="volume-control">
+              <GkButton class="watch-icon" aria-label="静音/取消静音" @click="toggleMute">
+                <Icon :name="muted || volume === 0 ? 'volumeOff' : 'volume'" :size="19" />
+              </GkButton>
+              <div class="volume-popover">
+                <input v-model.number="volume" class="vertical-volume" type="range" min="0" max="1" step="0.05"
+                  aria-label="音量" @input="setVolume" />
               </div>
             </div>
-            <button class="watch-icon" aria-label="画中画" @click="togglePip"><Icon name="pictureInPicture" :size="19" /></button>
-            <button class="watch-icon" aria-label="全屏" @click="toggleFullscreen"><Icon name="fullscreen" :size="19" /></button>
+            <GkButton class="watch-icon" aria-label="画中画" @click="togglePip">
+              <Icon name="pictureInPicture" :size="19" />
+            </GkButton>
+            <GkButton class="watch-icon" :aria-label="fullscreen ? '退出全屏' : '全屏'" @click="toggleFullscreen">
+              <Icon :name="fullscreen ? 'arrowsMinimize' : 'arrowsMaximize'" :size="19" />
+            </GkButton>
           </div>
         </div>
       </footer>
@@ -153,10 +158,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import Icon from '../components/Icon.vue'
+import GkButton from '../components/geek-ui/GkButton.vue'
+import GkDropdownMenu, { type GkDropdownItem } from '../components/geek-ui/GkDropdownMenu.vue'
 import { moviesApi } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { mediaUrl } from '../utils/format'
-import Icon from '../components/Icon.vue'
 import type { AudioStream, EmbeddedSubtitle, Movie, PlaybackInfo, Subtitle } from '../types'
 
 type PlayerSubtitle = { key: string; title: string; language: string; url: string }
@@ -169,7 +176,10 @@ const video = ref<HTMLVideoElement | null>(null)
 const loading = ref(true)
 const error = ref('')
 const mode = ref<'direct' | 'transcode'>(route.query.mode === 'transcode' ? 'transcode' : 'direct')
+const strmTarget = ref('')
+const strmProxyEnabled = ref(false)
 const playing = ref(false)
+const fullscreen = ref(false)
 const duration = ref(0)
 const currentTime = ref(0)
 const transcodeOffset = ref(0)
@@ -182,7 +192,6 @@ const selectedAudioIndex = ref<number | null>(null)
 const controlsVisible = ref(true)
 const infoOpen = ref(false)
 const settingsOpen = ref(false)
-const volumePopoverOpen = ref(false)
 const playbackInfo = ref<PlaybackInfo | null>(null)
 const infoLoading = ref(false)
 const resumePosition = ref<number | null>(null)
@@ -211,7 +220,23 @@ const subtitles = computed<PlayerSubtitle[]>(() => {
   }))
   return [...external, ...embedded]
 })
+const subtitleItems = computed<GkDropdownItem[]>(() => [
+  { label: '字幕关', value: '-1' },
+  ...subtitles.value.map((sub, index) => ({
+    label: `${sub.title}${sub.language ? ` · ${sub.language}` : ''}`,
+    value: String(index),
+  })),
+])
+const audioItems = computed<GkDropdownItem[]>(() => [
+  { label: '原视频默认音轨', value: 'direct' },
+  { label: '默认音轨（兼容转码）', value: 'default' },
+  ...audioTracks.value.map((track) => ({
+    label: `${track.title}${track.language ? ` · ${track.language}` : ''}`,
+    value: String(track.index),
+  })),
+])
 const logoUrl = computed(() => mediaUrl(movie.value?.logo))
+const isStrmMovie = computed(() => movie.value?.file_path.toLowerCase().endsWith('.strm') ?? false)
 const fallbackPlaybackType = computed(() => {
   if (mode.value === 'transcode') return '转码播放'
   return movie.value?.file_path.toLowerCase().endsWith('.strm') ? 'STRM 直连播放' : '原视频直连播放'
@@ -240,6 +265,9 @@ const streamUrl = computed(() => {
   const audio = mode.value === 'transcode' && selectedAudioIndex.value !== null
     ? `&audio=${selectedAudioIndex.value}`
     : ''
+  if (mode.value === 'direct' && isStrmMovie.value && strmTarget.value && !strmProxyEnabled.value) {
+    return strmTarget.value
+  }
   return `/api/movies/${movie.value.id}/stream?mode=${mode.value}&token=${encodeURIComponent(auth.token)}${start}${audio}`
 })
 
@@ -261,6 +289,11 @@ async function load() {
       moviesApi.audioTracks(movieId).catch(() => []),
     ])
     movie.value = loadedMovie
+    strmTarget.value = ''
+    strmProxyEnabled.value = false
+    if (loadedMovie.file_path.toLowerCase().endsWith('.strm')) {
+      strmTarget.value = await moviesApi.strmTarget(movieId).catch(() => '')
+    }
     embeddedSubtitles.value = embedded
     audioTracks.value = audio
     selectedAudioIndex.value = progress?.audio_stream_index ?? null
@@ -468,14 +501,14 @@ async function onMetadata() {
   }
 }
 
-function selectSubtitle(event: Event) {
-  selectedSubtitle.value = (event.target as HTMLSelectElement).value
+function selectSubtitle(item: GkDropdownItem) {
+  selectedSubtitle.value = String(item.value)
   syncTracks()
   saveProgress(playing.value ? 'playing' : 'paused')
 }
 
-function selectAudio(event: Event) {
-  const raw = (event.target as HTMLSelectElement).value
+function selectAudio(item: GkDropdownItem) {
+  const raw = String(item.value)
   const position = currentTime.value
   if (raw === 'direct') {
     selectedAudioIndex.value = null
@@ -527,11 +560,24 @@ async function togglePip() {
   } catch { /* 浏览器或视频格式不支持时不打断播放 */ }
 }
 
+function syncFullscreen() {
+  fullscreen.value = Boolean(document.fullscreenElement)
+}
+
 async function toggleFullscreen() {
   try {
     if (document.fullscreenElement) await document.exitFullscreen()
     else await document.querySelector('.watch-page')?.requestFullscreen()
+    syncFullscreen()
   } catch { /* 全屏权限不可用时保留页面内播放 */ }
+}
+
+async function toggleStrmProxy() {
+  if (!strmTarget.value || mode.value !== 'direct') return
+  resumePosition.value = currentTime.value
+  progressRestored.value = false
+  strmProxyEnabled.value = !strmProxyEnabled.value
+  await nextTick()
 }
 
 async function changeMode(next: 'direct' | 'transcode') {
@@ -566,12 +612,15 @@ watch(() => route.params.id, () => { void load() })
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('beforeunload', onBeforeUnload)
+  document.addEventListener('fullscreenchange', syncFullscreen)
+  syncFullscreen()
   void load()
 })
 onBeforeUnmount(() => {
   saveProgress('paused')
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('beforeunload', onBeforeUnload)
+  document.removeEventListener('fullscreenchange', syncFullscreen)
   if (controlsTimer) clearTimeout(controlsTimer)
 })
 
@@ -581,65 +630,423 @@ function onBeforeUnload() {
 </script>
 
 <style scoped lang="scss">
-.watch-page { position: fixed; inset: 0; z-index: 200; display: grid; overflow: hidden; place-items: center; background: #000; color: #f5f5f5; font-family: inherit; }
-.watch-video { width: 100%; height: 100%; background: #000; object-fit: contain; }
-.watch-shade { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(#0009, transparent 18%, transparent 72%, #000c); transition: opacity .18s ease; }
-.watch-shade.visible, .watch-page:hover .watch-shade, .watch-page:focus-within .watch-shade { opacity: 1; }
-.watch-top, .watch-controls, .info-panel, .settings-panel, .enable-sound { pointer-events: auto; }
-.enable-sound { position: absolute; top: 50%; left: 50%; display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; border: 1px solid #ffffff35; border-radius: 999px; background: #111d; color: #fff; font: inherit; cursor: pointer; transform: translate(-50%, -50%); }
-.watch-top { position: absolute; top: 0; left: 0; right: 0; display: flex; min-height: 64px; align-items: center; gap: 12px; padding: 8px 18px; }
-.watch-brand { display: flex; min-width: 0; align-items: center; gap: 10px; }
-.watch-logo { display: block; width: auto; height: 34px; flex: 0 0 auto; object-fit: contain; object-position: left center; }
-.watch-heading { display: grid; gap: 2px; min-width: 0; }
-.watch-heading strong { overflow: hidden; font-size: 16px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.watch-heading small { color: #ccc; font-size: 12px; }
-.info-button { margin-left: auto; }
-.watch-icon, .watch-text { display: inline-flex; min-width: 34px; height: 36px; align-items: center; justify-content: center; gap: 2px; padding: 0 7px; border: 0; border-radius: 5px; background: transparent; color: #f5f5f5; font: inherit; font-size: 19px; cursor: pointer; }
-.watch-icon:hover, .watch-text:hover { background: #ffffff20; }
-.watch-icon small { font-size: 9px; }
-.watch-controls { position: absolute; right: 0; bottom: 0; left: 0; padding: 0 14px 12px; }
-.seek-bar { display: block; width: 100%; height: 4px; margin: 0 0 8px; accent-color: #eee; cursor: pointer; }
-.control-row, .control-group { display: flex; align-items: center; }
-.control-row { justify-content: space-between; gap: 10px; }
-.control-group { gap: 6px; }
-.time-readout { margin-left: 6px; color: #eee; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.watch-text { min-width: 42px; font-size: 13px; }
-.subtitle-select, .settings-panel select { width: 180px; height: 34px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: #f5f5f5; font: inherit; font-size: 12px; }
-.subtitle-select option, .settings-panel option { color: #111; }
-.volume-control { position: relative; display: flex; align-items: center; justify-content: center; }
-.volume-popover { position: absolute; z-index: 3; bottom: calc(100% + 8px); left: 50%; display: flex; width: 42px; height: 126px; align-items: center; justify-content: center; border: 1px solid #ffffff24; border-radius: 8px; background: #171717ed; opacity: 0; pointer-events: none; transform: translate(-50%, 5px); transition: opacity .14s ease, transform .14s ease; }
-.volume-popover.open, .volume-control:focus-within .volume-popover { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
-.vertical-volume { width: 8px; height: 96px; margin: 0; accent-color: #eee; cursor: pointer; writing-mode: vertical-lr; direction: rtl; }
-.info-panel, .settings-panel { position: absolute; right: 20px; bottom: 68px; width: min(560px, calc(100vw - 32px)); max-height: min(72dvh, 620px); overflow: auto; padding: 16px; border: 1px solid #ffffff24; border-radius: 22px; background: #10110ff0; box-shadow: 0 12px 40px #0008; backdrop-filter: blur(14px); }
-.panel-heading { display: flex; align-items: center; justify-content: space-between; }
-.panel-heading .watch-icon { font-size: 22px; }
-.info-playback-type { margin: 10px 0 18px; color: #ddd; font-size: 14px; }
-.info-section { display: grid; gap: 3px; margin-top: 16px; color: #d0d0d0; font-size: 13px; }
-.info-section h3 { margin: 0 0 3px; color: #eee; font-size: 14px; font-weight: 600; }
-.info-section p { margin: 0; overflow-wrap: anywhere; }
-.stream-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 5px; }
-.stream-columns > div { min-width: 0; }
-.stream-columns h4 { display: flex; align-items: center; gap: 7px; margin: 0 0 6px; color: #eee; font-size: 13px; font-weight: 500; }
-.info-loading { margin-top: 8px !important; color: #999; }
-.settings-panel { display: grid; gap: 14px; }
-.settings-panel label { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #ccc; font-size: 13px; }
-.settings-panel select { background: #2a2a2a; }
-.watch-message { position: absolute; z-index: 2; display: grid; justify-items: center; gap: 12px; padding: 24px; color: #ddd; text-align: center; }
-.watch-message h2, .watch-message p { margin: 0; }
-.watch-message h2 { font-size: 18px; }
-.watch-message p { color: #aaa; }
-.watch-action { padding: 8px 16px; border: 1px solid #555; border-radius: 6px; background: #222; color: white; cursor: pointer; }
+.watch-page {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  background: #000;
+  color: #f5f5f5;
+  font-family: inherit;
+}
+
+.watch-video {
+  width: 100%;
+  height: 100%;
+  background: #000;
+  object-fit: contain;
+}
+
+.watch-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(#0009, transparent 18%, transparent 72%, #000c);
+  transition: opacity .18s ease;
+}
+
+.watch-shade.visible,
+.watch-page:hover .watch-shade,
+.watch-page:focus-within .watch-shade {
+  opacity: 1;
+}
+
+.watch-top,
+.watch-controls,
+.info-panel,
+.settings-panel,
+.enable-sound {
+  pointer-events: auto;
+}
+
+.enable-sound {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border: 1px solid #ffffff35;
+  border-radius: 999px;
+  background: #111d;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+.watch-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 18px;
+}
+
+.watch-brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.watch-logo {
+  display: block;
+  width: auto;
+  height: 34px;
+  flex: 0 0 auto;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.watch-heading {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.watch-heading strong {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.watch-heading small {
+  color: #ccc;
+  font-size: 12px;
+}
+
+.info-button {
+  margin-left: auto;
+}
+
+.watch-icon,
+.watch-text {
+  display: inline-flex;
+  min-width: 34px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #f5f5f5;
+  font: inherit;
+  font-size: 19px;
+  cursor: pointer;
+}
+
+.watch-icon:hover,
+.watch-text:hover {
+  background: #ffffff20;
+}
+
+.watch-icon small {
+  font-size: 9px;
+}
+
+.watch-controls {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 0 14px 12px;
+}
+
+.seek-bar {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin: 0 0 8px;
+  accent-color: #eee;
+  cursor: pointer;
+}
+
+.control-row,
+.control-group {
+  display: flex;
+  align-items: center;
+}
+
+.control-row {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.control-group {
+  gap: 6px;
+}
+
+.time-readout {
+  margin-left: 6px;
+  color: #eee;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.watch-text {
+  min-width: 42px;
+  font-size: 13px;
+}
+.settings-panel select {
+  width: 180px;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #f5f5f5;
+  font: inherit;
+  font-size: 12px;
+}
+
+.settings-panel option {
+  color: #111;
+}
+
+.volume-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.volume-popover {
+  position: absolute;
+  z-index: 3;
+  bottom: 100%;
+  left: 50%;
+  display: flex;
+  width: 42px;
+  height: 126px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #ffffff24;
+  border-radius: 8px;
+  background: #171717ed;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 5px);
+  transition: opacity .14s ease, transform .14s ease;
+}
+
+.volume-control:hover .volume-popover {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+
+.vertical-volume {
+  width: 8px;
+  height: 96px;
+  margin: 0;
+  accent-color: #eee;
+  cursor: pointer;
+  writing-mode: vertical-lr;
+  direction: rtl;
+}
+
+.info-panel,
+.settings-panel {
+  position: absolute;
+  right: 20px;
+  bottom: 68px;
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(72dvh, 620px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid #ffffff24;
+  border-radius: 22px;
+  background: #10110ff0;
+  box-shadow: 0 12px 40px #0008;
+  backdrop-filter: blur(14px);
+}
+
+.info-panel {
+  top: 76px;
+  bottom: auto;
+}
+
+.panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.panel-heading .watch-icon {
+  font-size: 22px;
+}
+
+.info-playback-type {
+  margin: 10px 0 18px;
+  color: #ddd;
+  font-size: 14px;
+}
+
+.info-section {
+  display: grid;
+  gap: 3px;
+  margin-top: 16px;
+  color: #d0d0d0;
+  font-size: 13px;
+}
+
+.info-section h3 {
+  margin: 0 0 3px;
+  color: #eee;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.info-section p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.stream-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 5px;
+}
+
+.stream-columns>div {
+  min-width: 0;
+}
+
+.stream-columns h4 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 6px;
+  color: #eee;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.info-loading {
+  margin-top: 8px !important;
+  color: #999;
+}
+
+.settings-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.settings-panel label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #ccc;
+  font-size: 13px;
+}
+
+.settings-panel select {
+  background: #2a2a2a;
+}
+
+.watch-message {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  color: #ddd;
+  text-align: center;
+}
+
+.watch-message h2,
+.watch-message p {
+  margin: 0;
+}
+
+.watch-message h2 {
+  font-size: 18px;
+}
+
+.watch-message p {
+  color: #aaa;
+}
+
+.watch-action {
+  padding: 8px 16px;
+  border: 1px solid #555;
+  border-radius: 6px;
+  background: #222;
+  color: white;
+  cursor: pointer;
+}
+
 @media (max-width: 680px) {
-  .watch-top { min-height: 54px; padding: 6px 8px; }
-  .watch-logo { width: min(100px, 24vw); height: 28px; }
-  .watch-brand { gap: 7px; }
-  .watch-controls { padding: 0 8px 8px; }
-  .control-row { align-items: flex-start; flex-direction: column; }
-  .control-row, .control-group { gap: 4px; }
-  .control-group { flex-wrap: wrap; }
-  .right-controls { align-self: flex-end; }
-  .time-readout { font-size: 11px; }
-  .volume-control input { width: 48px; }
-  .subtitle-select { width: 110px; }
+  .watch-top {
+    min-height: 54px;
+    padding: 6px 8px;
+  }
+
+  .watch-logo {
+    width: min(100px, 24vw);
+    height: 28px;
+  }
+
+  .watch-brand {
+    gap: 7px;
+  }
+
+  .watch-controls {
+    padding: 0 8px 8px;
+  }
+
+  .control-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .control-row,
+  .control-group {
+    gap: 4px;
+  }
+
+  .control-group {
+    flex-wrap: wrap;
+  }
+
+  .right-controls {
+    align-self: flex-end;
+  }
+
+  .time-readout {
+    font-size: 11px;
+  }
+
+  .volume-control input {
+    width: 48px;
+  }
+
 }
 </style>

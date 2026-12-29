@@ -77,7 +77,7 @@
               class="play-btn"
               @click="resumeEpisode && play(resumeEpisode)"
             >
-              <template #icon><Icon name="play" :size="24" filled /></template>
+              <template #icon><Icon name="playerPlayFilled" :size="24" filled /></template>
               {{ playButtonLabel }}
             </GkButton>
             <GkButton
@@ -159,9 +159,6 @@
                   <b>第 {{ episode.episode_number }} 集 {{ episode.episode_title }}</b>
                   <small>{{ episode.overview }}</small>
                 </div>
-                <span class="ep-meta">
-                  <span v-if="episode.resolution"> · {{ episode.resolution }}</span>
-                </span>
                 <div class="ep-actions" @click.stop>
                   <GkButton
                     size="small"
@@ -179,7 +176,7 @@
                     :disabled="!episode.has_file"
                     @click="play(episode)"
                   >
-                    <template #icon><Icon name="play" :size="12" filled /></template>
+                    <template #icon><Icon name="playerPlayFilled" :size="14" filled /></template>
                   </GkButton>
                 </div>
               </div>
