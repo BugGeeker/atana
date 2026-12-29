@@ -3,19 +3,19 @@
     <div class="toolbar">
       <div class="search-box">
         <Icon name="search" :size="15" />
-        <input v-model="keyword" class="input" placeholder="搜索分类名…" />
+        <gk-input v-model="keyword" class="input" placeholder="搜索分类名…" />
       </div>
       <div v-if="auth.isAdmin" class="translate-bar">
         <Icon name="translate" :size="15" />
-        <select v-model.number="providerId" class="select provider-select" :disabled="translating">
+        <gk-select v-model.number="providerId" class="select provider-select" :disabled="translating">
           <option :value="0">默认翻译服务</option>
           <option v-for="provider in providers" :key="provider.id" :value="provider.id" :disabled="!provider.enabled">
             {{ provider.name }}{{ provider.enabled ? '' : '（已停用）' }}
           </option>
-        </select>
-        <button type="button" class="replica-btn accent small" :disabled="translating" @click="translateAll">
+        </gk-select>
+        <gk-button type="button" class="replica-btn accent small" :disabled="translating" @click="translateAll">
           {{ translating ? '翻译中…' : '翻译未本地化分类' }}
-        </button>
+        </gk-button>
       </div>
       <span class="count">共 <b>{{ filtered.length }}</b> 个分类</span>
     </div>
@@ -45,33 +45,27 @@
             </td>
             <td>
               <b>{{ category.display_name || category.raw_name }}</b>
-              <span v-if="category.display_name === category.raw_name" class="badge warn untranslated">未翻译</span>
+              <gk-badge v-if="category.display_name === category.raw_name" class="badge warn untranslated">未翻译</gk-badge>
             </td>
             <td class="muted">{{ category.movie_count ?? 0 }}</td>
             <td>
-              <button
-                type="button"
-                class="switch"
-                :class="{ on: category.visible }"
-                role="switch"
-                :aria-checked="category.visible"
+              <gk-switch
+                :model-value="category.visible"
                 :aria-label="`切换 ${category.raw_name} 可见性`"
                 :disabled="!auth.isAdmin || togglingId === category.id"
-                @click="toggleVisible(category)"
-              >
-                <i />
-              </button>
+                @update:model-value="toggleVisible(category)"
+              />
             </td>
             <td>
               <div v-if="auth.isAdmin" class="actions">
-                <button type="button" class="replica-btn small" @click="openEdit(category)">
+                <gk-button type="button" class="replica-btn small" @click="openEdit(category)">
                   <Icon name="edit" :size="12" />
                   编辑
-                </button>
-                <button type="button" class="replica-btn small danger" @click="removeCategory(category)">
+                </gk-button>
+                <gk-button type="button" class="replica-btn small danger" @click="removeCategory(category)">
                   <Icon name="trash" :size="12" />
                   删除
-                </button>
+                </gk-button>
               </div>
               <span v-else class="muted">只读</span>
             </td>
@@ -89,33 +83,24 @@
       <form class="category-form" @submit.prevent="save">
         <label class="field">
           <span>原始分类名 *</span>
-          <input v-model="form.raw_name" class="input" placeholder="如 Sci-Fi" required />
+          <gk-input v-model="form.raw_name" class="input" placeholder="如 Sci-Fi" required />
           <small>刮削源返回的分类名会与此字段匹配（忽略大小写敏感差异请保持一致）。</small>
         </label>
         <label class="field">
           <span>显示分类名</span>
-          <input v-model="form.display_name" class="input" placeholder="留空则与原始分类名相同" />
+          <gk-input v-model="form.display_name" class="input" placeholder="留空则与原始分类名相同" />
         </label>
         <div class="visible-row">
           <span>在筛选与展示中可见</span>
-          <button
-            type="button"
-            class="switch"
-            :class="{ on: form.visible }"
-            role="switch"
-            :aria-checked="form.visible"
-            @click="form.visible = !form.visible"
-          >
-            <i />
-          </button>
+          <gk-switch v-model="form.visible" aria-label="在筛选与展示中可见" />
         </div>
         <p v-if="formError" class="dialog-note error">{{ formError }}</p>
       </form>
       <template #footer>
-        <button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</button>
-        <button type="button" class="replica-btn primary" :disabled="saving" @click="save">
+        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</gk-button>
+        <gk-button type="button" class="replica-btn primary" :disabled="saving" @click="save">
           {{ saving ? '保存中…' : '保存' }}
-        </button>
+        </gk-button>
       </template>
     </ModalDialog>
   </section>

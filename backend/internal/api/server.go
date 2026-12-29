@@ -102,6 +102,8 @@ func (s *Server) Register(h *server.Hertz) {
 	get("/series", s.listSeries)
 	get("/series/:id", s.getSeries)
 	post("/series/:id/scrape", s.scrapeSeries)
+	post("/series/:id/watched", s.setSeriesWatched)
+	post("/series/:id/favorite", s.setSeriesFavorite)
 	del("/series/:id", s.deleteSeries)
 
 	get("/actors", s.listActors)

@@ -3,7 +3,7 @@
     <div class="toolbar">
       <div class="search-box">
         <Icon name="search" :size="15" />
-        <input v-model="keyword" class="input" placeholder="搜索合集名称…" />
+        <gk-input v-model="keyword" class="input" placeholder="搜索合集名称…" />
       </div>
       <span class="count"
         >共 <b>{{ filtered.length }}</b> 个合集</span
@@ -20,7 +20,7 @@
       <span><Icon name="alert" :size="24" /></span>
       <p>合集加载失败</p>
       <small>{{ error }}</small>
-      <button type="button" class="replica-btn primary" @click="load">重试</button>
+      <gk-button type="button" class="replica-btn primary" @click="load">重试</gk-button>
     </div>
     <div v-else-if="filtered.length" class="collection-grid">
       <RouterLink

@@ -2,10 +2,10 @@
   <section class="page">
     <div class="page-head">
       <div class="page-actions">
-        <button v-if="auth.isAdmin" type="button" class="replica-btn primary" @click="openCreate">
+        <gk-button v-if="auth.isAdmin" type="button" class="replica-btn primary" @click="openCreate">
           <Icon name="plus" :size="14" />
           添加媒体库
-        </button>
+        </gk-button>
       </div>
     </div>
 
@@ -26,13 +26,13 @@
               <h2>{{ library.name }}</h2>
               <p>{{ library.description || '暂无描述' }}</p>
             </div>
-            <span class="badge blue">
+            <gk-badge class="badge blue">
               {{
                 library.media_type === 'tv'
                   ? `${library.series_count || 0} 部剧集 · ${library.movie_count} 集`
                   : `${library.movie_count} 部影片`
               }}
-            </span>
+            </gk-badge>
           </header>
 
           <dl class="lib-meta">
@@ -66,7 +66,7 @@
           </div>
 
           <footer class="lib-actions">
-            <button
+            <gk-button
               v-if="auth.isAdmin"
               type="button"
               class="replica-btn small accent"
@@ -75,20 +75,20 @@
             >
               <Icon name="refresh" :size="13" />
               {{ isScanning(library.id) ? '扫描中…' : '扫描媒体库' }}
-            </button>
+            </gk-button>
             <template v-if="auth.isAdmin">
-              <button type="button" class="replica-btn small" @click="openEdit(library)">
+              <gk-button type="button" class="replica-btn small" @click="openEdit(library)">
                 <Icon name="edit" :size="12" />
                 编辑
-              </button>
-              <button
+              </gk-button>
+              <gk-button
                 type="button"
                 class="replica-btn small danger"
                 @click="removeLibrary(library)"
               >
                 <Icon name="trash" :size="12" />
                 删除
-              </button>
+              </gk-button>
             </template>
             <span v-else class="readonly">只读权限</span>
           </footer>
@@ -105,10 +105,10 @@
               : '请联系管理员为当前账号分配媒体库权限。'
           }}
         </p>
-        <button v-if="auth.isAdmin" type="button" class="replica-btn primary" @click="openCreate">
+        <gk-button v-if="auth.isAdmin" type="button" class="replica-btn primary" @click="openCreate">
           <Icon name="plus" :size="14" />
           添加媒体库
-        </button>
+        </gk-button>
       </div>
     </template>
 
@@ -121,11 +121,11 @@
         <div class="form-grid">
           <label class="field full">
             <span>媒体库名称 *</span>
-            <input v-model="form.name" class="input" placeholder="如 电影库" required />
+            <gk-input v-model="form.name" class="input" placeholder="如 电影库" required />
           </label>
           <label class="field full">
             <span>描述</span>
-            <input
+            <gk-input
               v-model="form.description"
               class="input"
               placeholder="可选，便于识别媒体库用途"
@@ -133,45 +133,45 @@
           </label>
           <label class="field">
             <span>媒体类型</span>
-            <select v-model="form.media_type" class="select">
+            <gk-select v-model="form.media_type" class="select">
               <option value="movie">电影</option>
               <option value="tv">电视剧</option>
-            </select>
+            </gk-select>
             <small>电视剧库会按 S01E01 / 第 1 集 等规则解析单集并刮削剧集信息。</small>
           </label>
           <label class="field">
             <span>存储位置 *</span>
-            <select v-model.number="form.storage_id" class="select" required>
+            <gk-select v-model.number="form.storage_id" class="select" required>
               <option :value="0" disabled>请选择存储</option>
               <option v-for="storage in storages" :key="storage.id" :value="storage.id">
                 {{ storage.name }}（{{ storageTypeLabels[storage.type] || storage.type }}）
               </option>
-            </select>
+            </gk-select>
             <small v-if="!storages.length">暂无存储位置，请先由管理员在「存储位置」中添加。</small>
           </label>
           <label class="field">
             <span>媒体库根路径</span>
-            <input v-model="form.root_path" class="input" placeholder="相对于存储根目录，如 电影" />
+            <gk-input v-model="form.root_path" class="input" placeholder="相对于存储根目录，如 电影" />
           </label>
           <label class="field full">
             <span>默认刮削源</span>
-            <select v-model.number="form.scrape_source_id" class="select">
+            <gk-select v-model.number="form.scrape_source_id" class="select">
               <option :value="0">不指定（按刮削源优先级自动选择）</option>
               <option v-for="source in scrapeSources" :key="source.id" :value="source.id">
                 {{ source.name }} · {{ scrapeTypeLabels[source.type] || source.type }}
               </option>
-            </select>
+            </gk-select>
           </label>
         </div>
         <p v-if="formError" class="dialog-note error">{{ formError }}</p>
       </form>
       <template #footer>
-        <button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">
+        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">
           取消
-        </button>
-        <button type="button" class="replica-btn primary" :disabled="saving" @click="save">
+        </gk-button>
+        <gk-button type="button" class="replica-btn primary" :disabled="saving" @click="save">
           {{ saving ? '保存中…' : '保存' }}
-        </button>
+        </gk-button>
       </template>
     </ModalDialog>
   </section>

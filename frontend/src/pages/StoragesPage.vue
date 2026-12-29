@@ -2,10 +2,10 @@
   <section class="page">
     <div class="page-head">
       <div class="page-actions">
-        <button type="button" class="replica-btn primary" @click="openCreate">
+        <gk-button type="button" class="replica-btn primary" @click="openCreate">
           <Icon name="plus" :size="14" />
           添加存储
-        </button>
+        </gk-button>
       </div>
     </div>
 
@@ -39,25 +39,19 @@
               </div>
             </td>
             <td>
-              <span class="badge blue">{{ storageTypeLabels[storage.type] || storage.type }}</span>
+              <gk-badge class="badge blue">{{ storageTypeLabels[storage.type] || storage.type }}</gk-badge>
             </td>
             <td class="summary">{{ configSummary(storage) }}</td>
             <td>
-              <button
-                type="button"
-                class="switch"
-                :class="{ on: storage.enabled }"
-                role="switch"
-                :aria-checked="storage.enabled"
+              <gk-switch
+                :model-value="storage.enabled"
                 :aria-label="`切换 ${storage.name} 启用状态`"
-                @click="toggleEnabled(storage)"
-              >
-                <i />
-              </button>
+                @update:model-value="toggleEnabled(storage)"
+              />
             </td>
             <td>
               <div class="actions">
-                <button
+                <gk-button
                   type="button"
                   class="replica-btn small"
                   :disabled="testingId === storage.id"
@@ -65,15 +59,15 @@
                 >
                   <Icon name="wave" :size="12" />
                   {{ testingId === storage.id ? '测试中…' : '测试' }}
-                </button>
-                <button type="button" class="replica-btn small" @click="openEdit(storage)">
+                </gk-button>
+                <gk-button type="button" class="replica-btn small" @click="openEdit(storage)">
                   <Icon name="edit" :size="12" />
                   编辑
-                </button>
-                <button type="button" class="replica-btn small danger" @click="removeStorage(storage)">
+                </gk-button>
+                <gk-button type="button" class="replica-btn small danger" @click="removeStorage(storage)">
                   <Icon name="trash" :size="12" />
                   删除
-                </button>
+                </gk-button>
               </div>
             </td>
           </tr>
@@ -91,19 +85,19 @@
         <div class="form-grid">
           <label class="field">
             <span>名称 *</span>
-            <input v-model="form.name" class="input" placeholder="如 家庭 NAS" required />
+            <gk-input v-model="form.name" class="input" placeholder="如 家庭 NAS" required />
           </label>
           <label class="field">
             <span>存储类型 *</span>
-            <select v-model="form.type" class="select">
+            <gk-select v-model="form.type" class="select">
               <option v-for="(label, type) in storageTypeLabels" :key="type" :value="type">
                 {{ label }}
               </option>
-            </select>
+            </gk-select>
           </label>
           <label v-for="field in fields" :key="field.key" class="field" :class="{ full: field.key === 'yaml' }">
             <span>{{ field.label }}</span>
-            <input
+            <gk-input
               v-model="form.config[field.key]"
               class="input"
               :type="field.secret ? 'password' : 'text'"
@@ -113,26 +107,17 @@
           </label>
           <div class="field full enabled-row">
             <span>启用存储</span>
-            <button
-              type="button"
-              class="switch"
-              :class="{ on: form.enabled }"
-              role="switch"
-              :aria-checked="form.enabled"
-              @click="form.enabled = !form.enabled"
-            >
-              <i />
-            </button>
+            <gk-switch v-model="form.enabled" aria-label="启用存储" />
           </div>
         </div>
         <p class="dialog-note">修改配置后可先保存，再在列表中点击「测试」验证连接。</p>
         <p v-if="formError" class="dialog-note error">{{ formError }}</p>
       </form>
       <template #footer>
-        <button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</button>
-        <button type="button" class="replica-btn primary" :disabled="saving" @click="save">
+        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</gk-button>
+        <gk-button type="button" class="replica-btn primary" :disabled="saving" @click="save">
           {{ saving ? '保存中…' : '保存' }}
-        </button>
+        </gk-button>
       </template>
     </ModalDialog>
   </section>

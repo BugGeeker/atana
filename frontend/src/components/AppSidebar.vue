@@ -254,22 +254,24 @@ onMounted(async () => {
   .side {
     position: fixed;
     z-index: 41;
-    inset: auto 0 0;
-    height: min(78vh, 640px);
+    inset: 0 auto 0 0;
+    width: min(84vw, 320px);
+    height: 100vh;
+    height: 100dvh;
     padding-bottom: env(safe-area-inset-bottom);
     border: 0;
-    border-radius: 16px 16px 0 0;
+    border-radius: 0 16px 16px 0;
     visibility: hidden;
-    transform: translateY(100%);
+    transform: translateX(-100%);
     transition:
       transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
       visibility 0.28s;
-    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.5);
+    box-shadow: 12px 0 40px rgba(0, 0, 0, 0.5);
   }
 
   .side.open {
     visibility: visible;
-    transform: none;
+    transform: translateX(0);
     transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 

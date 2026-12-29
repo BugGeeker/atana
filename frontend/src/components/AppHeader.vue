@@ -1,8 +1,21 @@
 <template>
   <header class="header" :class="{ 'on-detail': showBack, 'is-scrolled': scrolled }">
-    <button
-      class="menu-btn"
+    <GkButton
       type="button"
+      shape="circle"
+      class="menu-btn"
+      aria-controls="side-panel"
+      :aria-expanded="ui.sidebarOpen"
+      aria-label="打开导航"
+      title="打开导航"
+      @click="ui.sidebarOpen = !ui.sidebarOpen"
+      >
+      <Icon name="home" :size="18" />
+    </GkButton>
+    <GkButton
+      type="button"
+      shape="circle"
+      class="menu-btn"
       aria-controls="side-panel"
       :aria-expanded="ui.sidebarOpen"
       aria-label="打开导航"
@@ -10,7 +23,7 @@
       @click="ui.sidebarOpen = !ui.sidebarOpen"
     >
       <Icon name="list" :size="18" />
-    </button>
+    </GkButton>
 
     <h1 class="brand">
       <RouterLink class="home" to="/dashboard" title="Atana 首页">
@@ -19,38 +32,37 @@
       </RouterLink>
     </h1>
 
-    <button
+    <GkButton
       v-if="showBack"
       type="button"
-      class="header-back"
+      shape="circle"
       title="返回"
       aria-label="返回"
       @click="goBack"
     >
-      <Icon name="chevronLeft" :size="16" />
-      <span>返回</span>
-    </button>
+      <Icon name="arrowLeft" :size="16" />
+    </GkButton>
 
     <div class="header-right">
       <div ref="searchWrap" class="search-wrap" :class="{ open: searchOpen }">
-        <button
+        <GkButton
           v-if="!searchOpen"
           type="button"
-          class="icon-btn"
+          shape="circle"
           aria-label="搜索影片"
           title="搜索影片（/ 或 Ctrl+K）"
           @click="openSearch"
         >
           <Icon name="search" :size="17" />
-        </button>
+        </GkButton>
         <div v-else class="search-box">
           <Icon class="search-icon" name="search" :size="16" />
-          <input
+          <GkInput
             ref="searchInput"
             v-model="search"
             class="search"
             type="search"
-            placeholder="搜索片名、原始片名或番号…"
+            placeholder="搜索片名、演员"
             aria-label="搜索影片"
             @keydown.enter="goSearch"
             @keydown.esc="onSearchEsc"
@@ -65,32 +77,35 @@
         :class="{ busy: taskBusy }"
         :style="{ '--task-progress': String(taskProgress) }"
       >
-        <button
+        <GkButton
           type="button"
-          class="icon-btn"
+          shape="circle"
           :class="{ on: taskOpen }"
           title="查看后台任务"
           aria-label="后台任务"
           @click="openTasks"
-        >
-          <Icon name="history" :size="17" />
-        </button>
+          >
+          <Icon name="clipboardSearch" :size="16" />
+        </GkButton>
       </span>
 
-      <div ref="userWrap" class="user-wrap">
-        <button
-          type="button"
-          class="icon-btn"
-          :class="{ on: userMenuOpen }"
-          aria-label="用户菜单"
-          aria-haspopup="menu"
-          :aria-expanded="userMenuOpen"
-          title="账户"
-          @click="toggleUserMenu"
-        >
-          <Icon name="user" :size="17" />
-        </button>
-        <div v-if="userMenuOpen" class="user-menu" role="menu" @click.stop>
+      <GkDropdownMenu
+        :items="userMenuItems"
+        placement="right"
+        @select="selectUserMenuItem"
+      >
+        <template #trigger>
+          <GkButton
+            type="button"
+            shape="circle"
+            aria-label="用户菜单"
+            aria-haspopup="menu"
+            title="账户"
+          >
+            <Icon name="user" :size="17" />
+          </GkButton>
+        </template>
+        <template #header>
           <div class="user-meta">
             <span class="avatar" aria-hidden="true">{{ initial }}</span>
             <div class="user-meta-text">
@@ -99,16 +114,12 @@
             </div>
           </div>
           <div class="menu-sep" aria-hidden="true" />
-          <button type="button" class="menu-item" role="menuitem" @click="openChangePassword">
-            <Icon name="shield" :size="15" />
-            修改密码
-          </button>
-          <button type="button" class="menu-item danger" role="menuitem" @click="logout">
-            <Icon name="logout" :size="15" />
-            退出登录
-          </button>
-        </div>
-      </div>
+        </template>
+        <template #item="{ item }">
+          <Icon :name="item.value === 'password' ? 'shield' : 'logout'" :size="15" />
+          {{ item.label }}
+        </template>
+      </GkDropdownMenu>
     </div>
 
     <ChangePasswordDialog :open="passwordOpen" @close="passwordOpen = false" />
@@ -122,7 +133,7 @@
           class="task-item"
           :class="[entry.status, { grouped: entry.grouped, expanded: isExpanded(entry.key) }]"
         >
-          <button
+          <GkButton
             v-if="entry.grouped"
             type="button"
             class="task-row task-toggle"
@@ -137,7 +148,7 @@
             <span class="task-status">{{ taskStatusLabel(entry.status) }}</span>
             <span class="task-time">{{ formatDateTime(entry.startedAt) }}</span>
             <Icon class="task-chevron" name="chevronDown" :size="13" />
-          </button>
+          </GkButton>
           <div v-else class="task-row">
             <span class="task-dot" aria-hidden="true" />
             <div class="task-main">
@@ -167,11 +178,11 @@
         </li>
       </ul>
       <template #footer>
-        <button type="button" class="replica-btn" :disabled="taskLoading" @click="loadTasks">
+        <GkButton type="button" class="replica-btn" :disabled="taskLoading" @click="loadTasks">
           <Icon name="refresh" :size="13" />
           刷新
-        </button>
-        <button
+        </GkButton>
+        <GkButton
           v-if="auth.isAdmin"
           type="button"
           class="replica-btn"
@@ -180,8 +191,8 @@
         >
           <Icon name="trash" :size="13" />
           清除已完成
-        </button>
-        <button type="button" class="replica-btn primary" @click="closeTasks">关闭</button>
+        </GkButton>
+        <GkButton type="button" class="replica-btn primary" @click="closeTasks">关闭</GkButton>
       </template>
     </ModalDialog>
   </header>
@@ -193,6 +204,9 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ChangePasswordDialog from './ChangePasswordDialog.vue'
 import Icon from './Icon.vue'
 import ModalDialog from './ModalDialog.vue'
+import GkButton from '../components/geek-ui/GkButton.vue'
+import GkDropdownMenu from '../components/geek-ui/GkDropdownMenu.vue'
+import GkInput from '../components/geek-ui/GkInput.vue'
 import { systemApi } from '../services/api'
 import { TOKEN_KEY } from '../services/http'
 import { useAuthStore } from '../stores/auth'
@@ -206,17 +220,19 @@ const route = useRoute()
 const router = useRouter()
 
 const searchWrap = ref<HTMLElement | null>(null)
-const userWrap = ref<HTMLElement | null>(null)
 const searchInput = ref<HTMLInputElement | null>(null)
 const search = ref('')
 const searchOpen = ref(false)
-const userMenuOpen = ref(false)
 const passwordOpen = ref(false)
 const scrolled = ref(false)
 const taskOpen = ref(false)
 const taskLoading = ref(false)
 const taskItems = ref<BackgroundTask[]>([])
 const taskActive = ref(0)
+const userMenuItems = [
+  { label: '修改密码', value: 'password' },
+  { label: '退出登录', value: 'logout', danger: true },
+]
 
 interface TaskEntry {
   key: string
@@ -335,15 +351,7 @@ watch(
   { immediate: true },
 )
 
-watch(
-  () => route.fullPath,
-  () => {
-    userMenuOpen.value = false
-  },
-)
-
 function openSearch() {
-  userMenuOpen.value = false
   taskOpen.value = false
   searchOpen.value = true
   nextTick(() => {
@@ -394,7 +402,6 @@ function disconnectTaskStream() {
 }
 
 function openTasks() {
-  userMenuOpen.value = false
   searchOpen.value = false
   taskOpen.value = true
   void loadTasks()
@@ -447,18 +454,16 @@ function goSearch() {
   searchOpen.value = false
 }
 
-function toggleUserMenu() {
-  userMenuOpen.value = !userMenuOpen.value
-  if (userMenuOpen.value) searchOpen.value = false
+function selectUserMenuItem(item: { value?: unknown }) {
+  if (item.value === 'password') openChangePassword()
+  else if (item.value === 'logout') logout()
 }
 
 function openChangePassword() {
-  userMenuOpen.value = false
   passwordOpen.value = true
 }
 
 function logout() {
-  userMenuOpen.value = false
   auth.logout()
   ui.pushToast('已退出登录')
   void router.push('/login')
@@ -477,18 +482,12 @@ function onGlobalKeydown(event: KeyboardEvent) {
     openSearch()
     return
   }
-  if (event.key === 'Escape') {
-    if (userMenuOpen.value) userMenuOpen.value = false
-    else if (searchOpen.value) searchOpen.value = false
-  }
+  if (event.key === 'Escape' && searchOpen.value) searchOpen.value = false
 }
 
 function onDocumentMouseDown(event: MouseEvent) {
   const target = event.target as Node | null
   if (!target) return
-  if (userMenuOpen.value && userWrap.value && !userWrap.value.contains(target)) {
-    userMenuOpen.value = false
-  }
   if (searchOpen.value && searchWrap.value && !searchWrap.value.contains(target)) {
     if (!search.value.trim()) searchOpen.value = false
   }
@@ -616,39 +615,6 @@ onBeforeUnmount(() => {
   margin-left: auto;
 }
 
-.icon-btn {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--panel);
-  color: var(--muted);
-  cursor: pointer;
-  transition:
-    border-color 0.15s,
-    color 0.15s,
-    background-color 0.15s,
-    scale 0.1s ease-out;
-
-  &:hover {
-    border-color: var(--line-strong);
-    color: var(--text);
-  }
-
-  &:active {
-    scale: 0.95;
-  }
-
-  &.on {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-}
-
 .search-wrap {
   position: relative;
   display: flex;
@@ -725,32 +691,6 @@ onBeforeUnmount(() => {
   position: relative;
 }
 
-.user-menu {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 10px);
-  right: 0;
-  width: 224px;
-  padding: 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 14px;
-  background: var(--float, var(--panel));
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-  animation: menu-in 0.14s ease-out;
-}
-
-@keyframes menu-in {
-  from {
-    opacity: 0;
-    translate: 0 -4px;
-  }
-
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
-}
-
 .user-meta {
   display: flex;
   align-items: center;
@@ -799,41 +739,8 @@ onBeforeUnmount(() => {
   background: var(--line);
 }
 
-.menu-item {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 9px;
-  padding: 9px 10px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--text);
-  font-size: var(--text-sm);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
-
-  &:hover {
-    background: var(--control);
-  }
-
-  &.danger:hover {
-    background: var(--danger-soft);
-    color: var(--danger);
-  }
-}
-
 .header .menu-btn {
   display: none;
-  height: 38px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--panel);
-  cursor: pointer;
 }
 
 @media (hover: none), (width <= 1024px) {
@@ -855,19 +762,10 @@ onBeforeUnmount(() => {
 
   .header .menu-btn {
     display: grid;
-    width: 42px;
-    height: 42px;
-    place-items: center;
-    padding: 0;
   }
 
   .header .brand {
-    width: auto;
-    height: 42px;
-    margin: 0;
-    border: 0;
-    background: transparent;
-    font-size: var(--text-lg);
+    display: none;
   }
 
   .header .brand .name {
@@ -883,11 +781,6 @@ onBeforeUnmount(() => {
     gap: 6px;
   }
 
-  .icon-btn {
-    width: 42px;
-    height: 42px;
-  }
-
   .search-box {
     width: min(40vw, 200px);
   }
@@ -896,9 +789,6 @@ onBeforeUnmount(() => {
     height: 42px;
   }
 
-  .user-menu {
-    width: min(224px, calc(100vw - 24px));
-  }
 }
 
 .task-btn {
@@ -957,7 +847,7 @@ onBeforeUnmount(() => {
     opacity: 1;
   }
 
-  &.busy .icon-btn {
+  &.busy .task-btn {
     border-color: var(--accent);
     color: var(--accent);
   }

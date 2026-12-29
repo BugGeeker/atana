@@ -48,90 +48,33 @@
           </div>
 
           <div class="hero-actions">
-            <button
-              v-if="detail.has_file"
-              type="button"
-              class="replica-btn primary"
-              @click="openPlayer"
-            >
-              <Icon name="play" :size="13" filled />
+            <GkButton v-if="detail.has_file" variant="primary" size="large" shape="round" class="play-btn" @click="openPlayer">
+              <template #icon><Icon name="play" :size="24" filled /></template>
               播放
-            </button>
-            <button
-              type="button"
-              class="replica-btn icon-only"
-              :class="{ accent: detail.watched }"
-              :title="detail.watched ? '取消已观看标记' : '标记为已观看'"
+            </GkButton>
+            <GkButton
+              :variant="detail.watched ? 'accent' : 'default'"
+              shape="circle"
+              size="large"
+              :title="detail.watched ? '取消已观看' : '标记为已观看'"
               :aria-pressed="detail.watched"
               :disabled="stateSaving"
               @click="toggleWatched"
             >
-              <Icon name="eye" :size="15" />
-            </button>
-            <div ref="moreWrap" class="more-wrap">
-              <button
-                type="button"
-                class="replica-btn more-btn"
-                aria-haspopup="menu"
-                :aria-expanded="moreMenuOpen"
-                @click="moreMenuOpen = !moreMenuOpen"
-              >
-                更多
-                <Icon name="chevronDown" :size="13" />
-              </button>
-              <div
-                v-if="moreMenuOpen"
-                ref="moreMenu"
-                class="more-menu"
-                role="menu"
-                :style="moreMenuStyle"
-                @click.stop
-              >
-                <button
-                  type="button"
-                  class="menu-item"
-                  role="menuitem"
-                  @click="openDialog('subtitle')"
-                >
-                  <Icon name="subtitles" :size="15" />
-                  字幕
-                  <b v-if="detail.subtitles?.length" class="menu-count">{{
-                    detail.subtitles.length
-                  }}</b>
-                </button>
-                <button
-                  v-if="auth.isAdmin"
-                  type="button"
-                  class="menu-item"
-                  role="menuitem"
-                  @click="openDialog('scrape')"
-                >
-                  <Icon name="sparkles" :size="15" />
-                  刮削
-                </button>
-                <template v-if="auth.isAdmin">
-                  <div class="menu-sep" aria-hidden="true" />
-                  <button
-                    type="button"
-                    class="menu-item"
-                    role="menuitem"
-                    @click="openDialog('edit')"
-                  >
-                    <Icon name="edit" :size="15" />
-                    编辑
-                  </button>
-                  <button
-                    type="button"
-                    class="menu-item danger"
-                    role="menuitem"
-                    @click="openDelete"
-                  >
-                    <Icon name="trash" :size="15" />
-                    删除
-                  </button>
-                </template>
-              </div>
-            </div>
+              <template #icon><Icon name="eye" :size="24" /></template>
+            </GkButton>
+            <GkDropdownMenu :items="moreMenuItems" placement="left" @select="onMoreMenuSelect">
+              <template #trigger>
+                <GkButton shape="circle" aria-haspopup="menu" size="large">
+                  <template #icon><Icon name="dots" :size="24" /></template>
+                </GkButton>
+              </template>
+              <template #item="{ item }">
+                <Icon :name="item.value as string" :size="18" />
+                <span class="gk-menu-label">{{ item.label }}</span>
+                <b v-if="item.hint !== undefined" class="gk-menu-hint">{{ item.hint }}</b>
+              </template>
+            </GkDropdownMenu>
           </div>
         </div>
       </article>
@@ -203,9 +146,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
+import GkButton from '../components/geek-ui/GkButton.vue'
+import GkDropdownMenu, { type GkDropdownItem } from '../components/geek-ui/GkDropdownMenu.vue'
 import ModalDialog from '../components/ModalDialog.vue'
 import MovieFormDialog from '../components/MovieFormDialog.vue'
 import PlayerDialog from '../components/PlayerDialog.vue'
@@ -233,10 +178,21 @@ const categories = ref<Category[]>([])
 const formOpen = ref(false)
 const scrapeOpen = ref(false)
 const subtitleOpen = ref(false)
-const moreWrap = ref<HTMLElement | null>(null)
-const moreMenu = ref<HTMLElement | null>(null)
-const moreMenuOpen = ref(false)
-const moreMenuStyle = ref<Record<string, string>>({})
+const moreMenuItems = computed<GkDropdownItem[]>(() => [
+  {
+    label: '字幕',
+    value: 'subtitles',
+    hint: detail.value?.subtitles?.length || undefined,
+  },
+  ...(auth.isAdmin ? [{ label: '刮削', value: 'sparkles' }] : []),
+  ...(auth.isAdmin
+    ? [
+        { divider: true },
+        { label: '编辑', value: 'edit' },
+        { label: '删除', value: 'trash', danger: true },
+      ]
+    : []),
+])
 const deleteOpen = ref(false)
 const deleteMode = ref<'library' | 'file'>('library')
 const deleting = ref(false)
@@ -328,7 +284,6 @@ watch(
     formOpen.value = false
     scrapeOpen.value = false
     subtitleOpen.value = false
-    moreMenuOpen.value = false
     void load()
   },
   { immediate: true },
@@ -341,77 +296,15 @@ function goBack() {
   } else void router.push('/series')
 }
 
-function onDocumentMouseDown(event: MouseEvent) {
-  if (!moreMenuOpen.value) return
-  const target = event.target as Node | null
-  if (target && moreWrap.value && !moreWrap.value.contains(target)) {
-    moreMenuOpen.value = false
-  }
+function onMoreMenuSelect(item: GkDropdownItem) {
+  if (item.value === 'trash') openDelete()
+  else if (item.value === 'edit') openDialog('edit')
+  else if (item.value === 'sparkles') openDialog('scrape')
+  else if (item.value === 'subtitles') openDialog('subtitle')
 }
-
-function onDocumentKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && moreMenuOpen.value) moreMenuOpen.value = false
-}
-
-const MENU_GAP = 8
-const MENU_VIEWPORT_MARGIN = 12
-
-function positionMoreMenu() {
-  if (!moreMenuOpen.value) return
-  const wrap = moreWrap.value
-  const menu = moreMenu.value
-  if (!wrap || !menu) return
-
-  const wrapRect = wrap.getBoundingClientRect()
-  const width = menu.offsetWidth
-  const height = menu.offsetHeight
-  const viewportWidth = document.documentElement.clientWidth
-  const viewportHeight = document.documentElement.clientHeight
-
-  let top = wrapRect.height + MENU_GAP
-  if (wrapRect.bottom + MENU_GAP + height > viewportHeight - MENU_VIEWPORT_MARGIN) {
-    const above = -height - MENU_GAP
-    if (wrapRect.top + above >= MENU_VIEWPORT_MARGIN) {
-      top = above
-    } else {
-      top = Math.max(
-        MENU_VIEWPORT_MARGIN - wrapRect.top,
-        Math.min(top, viewportHeight - MENU_VIEWPORT_MARGIN - height - wrapRect.top),
-      )
-    }
-  }
-
-  let left = 0
-  if (wrapRect.left + width > viewportWidth - MENU_VIEWPORT_MARGIN) {
-    left = viewportWidth - MENU_VIEWPORT_MARGIN - width - wrapRect.left
-  }
-  left = Math.max(MENU_VIEWPORT_MARGIN - wrapRect.left, left)
-
-  moreMenuStyle.value = { top: `${top}px`, left: `${left}px` }
-}
-
-watch(moreMenuOpen, async (open) => {
-  if (!open) {
-    moreMenuStyle.value = {}
-    return
-  }
-  await nextTick()
-  positionMoreMenu()
-})
 
 onMounted(() => {
-  document.addEventListener('mousedown', onDocumentMouseDown)
-  document.addEventListener('keydown', onDocumentKeydown)
-  window.addEventListener('resize', positionMoreMenu)
-  window.addEventListener('scroll', positionMoreMenu, true)
   void loadOptions()
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('mousedown', onDocumentMouseDown)
-  document.removeEventListener('keydown', onDocumentKeydown)
-  window.removeEventListener('resize', positionMoreMenu)
-  window.removeEventListener('scroll', positionMoreMenu, true)
 })
 
 function onUpdated(movie: Movie) {
@@ -430,13 +323,11 @@ async function onSaved(movie: Movie) {
 
 function openPlayer() {
   if (!detail.value) return
-  moreMenuOpen.value = false
   playerMode.value = 'direct'
   playerMovie.value = detail.value
 }
 
 function openDialog(kind: 'subtitle' | 'scrape' | 'edit') {
-  moreMenuOpen.value = false
   if (kind === 'subtitle') subtitleOpen.value = true
   else if (kind === 'scrape') scrapeOpen.value = true
   else formOpen.value = true
@@ -457,7 +348,6 @@ async function toggleWatched() {
 }
 
 function openDelete() {
-  moreMenuOpen.value = false
   if (!detail.value) return
   deleteMode.value = 'library'
   deleteOpen.value = true
@@ -487,86 +377,43 @@ async function confirmDelete() {
 </script>
 
 <style scoped lang="scss">
-.episode-detail-page {
-  position: relative;
-  min-height: calc(100vh - var(--header-h));
-  background: var(--bg);
-  container-type: inline-size;
-}
+@use '../styles/detail-pages' as *;
 
+.page {
+  @include detail-shell;
+}
 .page-backdrop {
-  position: absolute;
-  z-index: 0;
-  top: calc(-1 * var(--header-h));
-  right: 0;
-  left: 0;
-  height: auto;
-  aspect-ratio: var(--backdrop-ratio, 1.7778);
-  background-color: var(--panel);
-  background-position: center top;
-  background-repeat: no-repeat;
-  background-size: cover;
-  pointer-events: none;
+  @include backdrop;
 }
-
 .detail-content {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  min-height: inherit;
-  flex-direction: column;
-  gap: 16px;
+  @include detail-content;
 }
-
 .error-actions {
-  display: flex;
-  gap: 8px;
+  @include error-actions;
 }
-
 .detail-panel {
-  overflow: visible;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  @include detail-panel;
 }
-
 .hero {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  min-height: calc((100vw - var(--side-w)) * 0.5625 - var(--header-h));
-  min-height: calc(100cqw / var(--backdrop-ratio, 1.7778) - var(--header-h));
-  padding: 32px clamp(20px, 4vw, 56px) 24px;
-  background: transparent;
+  @include hero;
 }
-
+.hero-inner {
+  @include hero-inner;
+}
 .hero-info {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 8px;
-
-  h2 {
-    margin: 0;
-    font-size: 1.625rem;
-    line-height: 1.3;
-  }
-
-  .overview {
-    margin: 4px 0 0;
-    color: rgb(212, 214, 222);
-    font-size: var(--text-sm);
-    line-height: 1.8;
-    text-wrap: pretty;
-  }
+  @include hero-info(var(--text-sm));
 }
-
 .badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  @include badges;
+}
+.hero-actions {
+  @include actions;
+}
+.detail-body {
+  @include body;
+}
+.block {
+  @include block;
 }
 
 .series-line {
@@ -576,7 +423,6 @@ async function confirmDelete() {
   gap: 8px;
   margin: 2px 0 0;
 }
-
 .series-link {
   display: inline-flex;
   align-items: center;
@@ -584,111 +430,18 @@ async function confirmDelete() {
   color: var(--text);
   font-size: var(--text-sm);
   font-weight: 600;
-
   &:hover {
     color: var(--accent);
   }
-
   &.static {
     cursor: default;
   }
 }
-
 .season {
   color: var(--muted);
   font-size: var(--text-xs);
 }
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  margin-top: 18px;
-}
-
-.more-wrap {
-  position: relative;
-}
-
-.more-btn[aria-expanded='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.more-menu {
-  position: absolute;
-  z-index: 30;
-  top: calc(100% + 10px);
-  left: 0;
-  width: 224px;
-  padding: 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 14px;
-  background: var(--float, var(--panel));
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-  animation: more-menu-in 0.14s ease-out;
-}
-
-@keyframes more-menu-in {
-  from {
-    opacity: 0;
-    translate: 0 -4px;
-  }
-
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
-}
-
-.menu-sep {
-  height: 1px;
-  margin: 2px 0 6px;
-  background: var(--line);
-}
-
-.menu-item {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 9px;
-  padding: 9px 10px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--text);
-  font-size: var(--text-sm);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
-
-  &:hover {
-    background: var(--control);
-  }
-
-  &.danger:hover {
-    background: var(--danger-soft);
-    color: var(--danger);
-  }
-}
-
-.menu-count {
-  min-width: 18px;
-  margin-left: auto;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: var(--text-2xs);
-  line-height: 18px;
-  text-align: center;
-}
-
+@include more-menu;
 .delete-summary {
   margin: 0 0 14px;
   color: var(--text);
@@ -696,7 +449,6 @@ async function confirmDelete() {
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
-
 .delete-option {
   display: flex;
   align-items: flex-start;
@@ -709,21 +461,17 @@ async function confirmDelete() {
   transition:
     border-color 0.15s,
     background-color 0.15s;
-
   & + & {
     margin-top: 10px;
   }
-
   input {
     margin: 3px 0 0;
     accent-color: var(--accent);
   }
-
   b {
     display: block;
     font-size: var(--text-sm);
   }
-
   small {
     display: block;
     margin-top: 4px;
@@ -731,39 +479,22 @@ async function confirmDelete() {
     font-size: var(--text-xs);
     line-height: 1.6;
   }
-
   &:hover {
     border-color: var(--line-strong);
     background: var(--control);
   }
-
   &.active {
     border-color: var(--accent);
     background: var(--accent-soft);
   }
 }
-
 @media (width <= 760px) {
-  .hero {
-    min-height: calc(100vw * 0.5625 - var(--header-h));
-    min-height: calc(100cqw / var(--backdrop-ratio, 1.7778) - var(--header-h));
-    padding: 20px 16px 18px;
-  }
-
   .hero-actions {
-    justify-content: stretch;
-
     > .replica-btn,
     .more-wrap {
       flex: 1 1 0%;
     }
-
-    .more-btn {
-      width: 100%;
-      justify-content: center;
-    }
   }
-
   .more-menu {
     width: min(224px, calc(100vw - 24px));
   }

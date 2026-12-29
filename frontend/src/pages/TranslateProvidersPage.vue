@@ -2,10 +2,10 @@
   <section class="page">
     <div class="page-head">
       <div class="page-actions">
-        <button type="button" class="replica-btn primary" @click="openCreate">
+        <gk-button type="button" class="replica-btn primary" @click="openCreate">
           <Icon name="plus" :size="14" />
           添加翻译服务
-        </button>
+        </gk-button>
       </div>
     </div>
 
@@ -18,28 +18,28 @@
         </div>
       </div>
       <div class="test-controls">
-        <select v-model.number="testProviderId" class="select test-provider" :disabled="testBusy">
+        <gk-select v-model.number="testProviderId" class="select test-provider" :disabled="testBusy">
           <option :value="0">默认（第一个启用的服务）</option>
           <option v-for="provider in providers" :key="provider.id" :value="provider.id">
             {{ provider.name }}{{ provider.enabled ? '' : '（已停用）' }}
           </option>
-        </select>
-        <select v-model="testTarget" class="select test-lang" :disabled="testBusy">
+        </gk-select>
+        <gk-select v-model="testTarget" class="select test-lang" :disabled="testBusy">
           <option value="zh-CN">简体中文</option>
           <option value="en">英语</option>
           <option value="ja">日语</option>
           <option value="ko">韩语</option>
-        </select>
-        <input
+        </gk-select>
+        <gk-input
           v-model="testText"
           class="input test-input"
           placeholder="输入需要翻译的文本"
           :disabled="testBusy"
           @keydown.enter="runTest"
         />
-        <button type="button" class="replica-btn primary" :disabled="testBusy || !testText.trim()" @click="runTest">
+        <gk-button type="button" class="replica-btn primary" :disabled="testBusy || !testText.trim()" @click="runTest">
           {{ testBusy ? '翻译中…' : '翻译测试' }}
-        </button>
+        </gk-button>
       </div>
       <p v-if="testResult" class="dialog-note success">译文：{{ testResult }}</p>
       <p v-if="testError" class="dialog-note error">{{ testError }}</p>
@@ -75,25 +75,19 @@
               </div>
             </td>
             <td>
-              <span class="badge accent">{{ translateTypeLabels[provider.type] || provider.type }}</span>
+              <gk-badge class="badge accent">{{ translateTypeLabels[provider.type] || provider.type }}</gk-badge>
             </td>
             <td class="summary">{{ summaryOf(provider) }}</td>
             <td>
-              <button
-                type="button"
-                class="switch"
-                :class="{ on: provider.enabled }"
-                role="switch"
-                :aria-checked="provider.enabled"
+              <gk-switch
+                :model-value="provider.enabled"
                 :aria-label="`切换 ${provider.name} 启用状态`"
-                @click="toggleEnabled(provider)"
-              >
-                <i />
-              </button>
+                @update:model-value="toggleEnabled(provider)"
+              />
             </td>
             <td>
               <div class="actions">
-                <button
+                <gk-button
                   type="button"
                   class="replica-btn small"
                   :disabled="testingId === provider.id"
@@ -101,15 +95,15 @@
                 >
                   <Icon name="wave" :size="12" />
                   {{ testingId === provider.id ? '测试中…' : '测试' }}
-                </button>
-                <button type="button" class="replica-btn small" @click="openEdit(provider)">
+                </gk-button>
+                <gk-button type="button" class="replica-btn small" @click="openEdit(provider)">
                   <Icon name="edit" :size="12" />
                   编辑
-                </button>
-                <button type="button" class="replica-btn small danger" @click="removeProvider(provider)">
+                </gk-button>
+                <gk-button type="button" class="replica-btn small danger" @click="removeProvider(provider)">
                   <Icon name="trash" :size="12" />
                   删除
-                </button>
+                </gk-button>
               </div>
             </td>
           </tr>
@@ -127,19 +121,19 @@
         <div class="form-grid">
           <label class="field">
             <span>名称 *</span>
-            <input v-model="form.name" class="input" placeholder="如 Google 翻译" required />
+            <gk-input v-model="form.name" class="input" placeholder="如 Google 翻译" required />
           </label>
           <label class="field">
             <span>类型 *</span>
-            <select v-model="form.type" class="select" @change="onTypeChange">
+            <gk-select v-model="form.type" class="select" @change="onTypeChange">
               <option v-for="(label, type) in translateTypeLabels" :key="type" :value="type">
                 {{ label }}
               </option>
-            </select>
+            </gk-select>
           </label>
           <label v-for="field in fields" :key="field.key" class="field">
             <span>{{ field.label }}</span>
-            <input
+            <gk-input
               v-model="form.config[field.key]"
               class="input"
               :type="field.secret ? 'password' : 'text'"
@@ -149,26 +143,17 @@
           </label>
           <div class="field full enabled-row">
             <span>启用翻译服务</span>
-            <button
-              type="button"
-              class="switch"
-              :class="{ on: form.enabled }"
-              role="switch"
-              :aria-checked="form.enabled"
-              @click="form.enabled = !form.enabled"
-            >
-              <i />
-            </button>
+            <gk-switch v-model="form.enabled" aria-label="启用翻译服务" />
           </div>
         </div>
         <p class="dialog-note">Google 翻译使用公共接口无需密钥；其余服务的密钥请参考各平台开放平台文档获取。</p>
         <p v-if="formError" class="dialog-note error">{{ formError }}</p>
       </form>
       <template #footer>
-        <button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</button>
-        <button type="button" class="replica-btn primary" :disabled="saving" @click="save">
+        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</gk-button>
+        <gk-button type="button" class="replica-btn primary" :disabled="saving" @click="save">
           {{ saving ? '保存中…' : '保存' }}
-        </button>
+        </gk-button>
       </template>
     </ModalDialog>
   </section>

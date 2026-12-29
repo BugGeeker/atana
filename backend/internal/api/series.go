@@ -163,6 +163,52 @@ func (s *Server) listSeries(c *app.RequestContext) {
 	ok(c, utils.H{"items": items, "total": total, "page": page, "page_size": pageSize})
 }
 
+func (s *Server) setSeriesFlag(c *app.RequestContext, field string) {
+	user := currentUser(c)
+	id, err := paramID(c)
+	if err != nil {
+		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	var series model.Series
+	if err := s.db.First(&series, id).Error; err != nil {
+		fail(c, consts.StatusNotFound, "剧集不存在")
+		return
+	}
+	if !s.canAccessLibrary(user, series.LibraryID) {
+		fail(c, consts.StatusForbidden, "无权修改该剧集")
+		return
+	}
+	var req map[string]*bool
+	if err := bindJSON(c, &req); err != nil {
+		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	value, exists := req[field]
+	if !exists || value == nil {
+		fail(c, consts.StatusBadRequest, "缺少参数: "+field)
+		return
+	}
+	if err := s.db.Model(&series).Update(field, *value).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "保存剧集状态失败: "+err.Error())
+		return
+	}
+	if field == "watched" {
+		series.Watched = *value
+	} else {
+		series.Favorite = *value
+	}
+	ok(c, s.buildSeriesDTO(series, true))
+}
+
+func (s *Server) setSeriesWatched(c *app.RequestContext) {
+	s.setSeriesFlag(c, "watched")
+}
+
+func (s *Server) setSeriesFavorite(c *app.RequestContext) {
+	s.setSeriesFlag(c, "favorite")
+}
+
 // getSeries 返回剧集详情：剧集元数据、演职人员、分类，以及按季分组的单集列表。
 func (s *Server) getSeries(c *app.RequestContext) {
 	user := currentUser(c)

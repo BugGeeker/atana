@@ -59,6 +59,11 @@ import {
   IconUser,
   IconUsers,
   IconX,
+  IconDots,
+  IconClipboardSearch,
+  IconBolt,
+  IconPencil,
+  IconHome,
 } from '@tabler/icons-vue'
 
 const icons = {
@@ -111,6 +116,11 @@ const icons = {
   user: IconUser,
   users: IconUsers,
   wave: IconMusic,
+  dots: IconDots,
+  clipboardSearch: IconClipboardSearch,
+  bolt: IconBolt,
+  pencil: IconPencil,
+  home: IconHome,
 } as const
 
 type IconName = keyof typeof icons
