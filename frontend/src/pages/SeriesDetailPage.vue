@@ -26,19 +26,17 @@
             </div>
             <div class="hero-info">
               <div class="badges">
-                <span v-if="detail.series.rating" class="badge gold">
+                <GkTag v-if="detail.series.rating" variant="gold">
                   <Icon name="star" :size="11" filled />
                   {{ detail.series.rating.toFixed(1) }}
-                </span>
-                <span v-if="detail.series.certification" class="badge">{{
-                  detail.series.certification
-                }}</span>
-                <span v-if="detail.series.country" class="badge">{{ detail.series.country }}</span>
-                <span v-if="detail.series.first_air_date" class="badge">{{
+                </GkTag>
+                <GkTag v-if="detail.series.certification">{{ detail.series.certification }}</GkTag>
+                <GkTag v-if="detail.series.country">{{ detail.series.country }}</GkTag>
+                <GkTag v-if="detail.series.first_air_date">{{
                   detail.series.first_air_date
-                }}</span>
-                <span class="badge"
-                  >{{ detail.series.season_count }} 季 · {{ detail.series.episode_count }} 集</span
+                }}</GkTag>
+                <GkTag
+                  >{{ detail.series.season_count }} 季 · {{ detail.series.episode_count }} 集</GkTag
                 >
               </div>
               <img v-if="logoUrl" class="logo" :src="logoUrl" alt="" referrerpolicy="no-referrer" />
@@ -56,13 +54,13 @@
                 {{ detail.series.overview || '暂无简介，可通过刮削补充剧集信息。' }}
               </p>
               <div class="cats">
-                <span
+                <GkTag
                   v-for="category in detail.series.categories"
                   :key="category.id"
-                  class="cat-chip"
+                  class="category-tag"
                 >
                   {{ category.display_name || category.raw_name }}
-                </span>
+                </GkTag>
                 <span v-if="!detail.series.categories.length" class="muted">暂无分类</span>
               </div>
             </div>
@@ -222,7 +220,7 @@
       @close="playerMovie = null"
     />
 
-    <ModalDialog :open="deleteOpen" title="删除剧集" @close="deleteOpen = false">
+    <GkDialog :open="deleteOpen" title="删除剧集" @close="deleteOpen = false">
       <p class="dialog-note">
         将删除剧集「{{ detail?.series.title }}」及其
         {{ detail?.series.episode_count }} 个单集记录，请选择处理方式：
@@ -249,7 +247,7 @@
           {{ deleting ? '删除中…' : '确认删除' }}
         </GkButton>
       </template>
-    </ModalDialog>
+    </GkDialog>
   </section>
 </template>
 
@@ -258,8 +256,9 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import GkButton from '../components/geek-ui/GkButton.vue'
+import GkTag from '../components/geek-ui/GkTag.vue'
 import GkDropdownMenu, { type GkDropdownItem } from '../components/geek-ui/GkDropdownMenu.vue'
-import ModalDialog from '../components/ModalDialog.vue'
+import GkDialog from '../components/geek-ui/GkDialog.vue'
 import PlayerDialog from '../components/PlayerDialog.vue'
 import { moviesApi, seriesApi } from '../services/api'
 import { useAuthStore } from '../stores/auth'
@@ -537,12 +536,9 @@ onMounted(load)
   gap: 6px;
   margin-top: 4px;
 }
-.cat-chip {
-  padding: 3px 10px;
+.cats :deep(.category-tag) {
   border-radius: 999px;
-  background: var(--chip);
   color: var(--text);
-  font-size: var(--text-xs);
 }
 .muted {
   color: var(--muted);

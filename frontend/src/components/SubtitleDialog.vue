@@ -1,10 +1,10 @@
 <template>
-  <ModalDialog :open="open" title="字幕管理" dialog-class="wide" @close="emit('close')">
+  <GkDialog :open="open" title="字幕管理" size="large" @close="emit('close')">
     <div class="subtitle-panel">
       <section class="block">
         <div class="block-head">
           <h3>已下载字幕</h3>
-          <span class="badge">{{ subtitles.length }}</span>
+          <GkTag>{{ subtitles.length }}</GkTag>
         </div>
         <div v-if="subtitles.length" class="sub-list">
           <div v-for="subtitle in subtitles" :key="subtitle.id" class="sub-item">
@@ -14,11 +14,12 @@
             <div class="sub-text">
               <b :title="subtitle.title">{{ subtitle.title }}</b>
               <small>
-                {{ subtitle.language || '未知语言' }} · {{ (subtitle.format || 'srt').toUpperCase() }} ·
-                {{ subtitle.source }} · {{ formatDateTime(subtitle.created_at) }}
+                {{ subtitle.language || '未知语言' }} ·
+                {{ (subtitle.format || 'srt').toUpperCase() }} · {{ subtitle.source }} ·
+                {{ formatDateTime(subtitle.created_at) }}
               </small>
             </div>
-            <span class="badge blue">{{ subtitle.language || '—' }}</span>
+            <GkTag variant="blue">{{ subtitle.language || '—' }}</GkTag>
             <button
               v-if="auth.isAdmin"
               type="button"
@@ -45,14 +46,19 @@
               :disabled="searching"
               @keydown.enter="search"
             />
-            <select v-model="language" class="select lang-select" :disabled="searching">
-              <option value="">任意语言</option>
-              <option value="zh">中文</option>
-              <option value="en">英文</option>
-              <option value="ja">日文</option>
-              <option value="ko">韩文</option>
-            </select>
-            <button type="button" class="replica-btn primary" :disabled="searching || !movie" @click="search">
+            <gk-select v-model="language" class="lang-select" :disabled="searching">
+              <gk-select-option value="">任意语言</gk-select-option>
+              <gk-select-option value="zh">中文</gk-select-option>
+              <gk-select-option value="en">英文</gk-select-option>
+              <gk-select-option value="ja">日文</gk-select-option>
+              <gk-select-option value="ko">韩文</gk-select-option>
+            </gk-select>
+            <button
+              type="button"
+              class="replica-btn primary"
+              :disabled="searching || !movie"
+              @click="search"
+            >
               <Icon v-if="!searching" name="search" :size="14" />
               {{ searching ? '搜索中…' : '搜索字幕' }}
             </button>
@@ -70,7 +76,11 @@
         </div>
 
         <div v-if="candidates.length" class="candidate-list">
-          <div v-for="(item, index) in candidates" :key="`${item.source_id}-${index}`" class="candidate">
+          <div
+            v-for="(item, index) in candidates"
+            :key="`${item.source_id}-${index}`"
+            class="candidate"
+          >
             <div class="candidate-main">
               <b :title="item.title">{{ item.title }}</b>
               <small>
@@ -90,7 +100,9 @@
             </button>
           </div>
         </div>
-        <p v-else-if="searched && !searching" class="muted-tip">没有找到匹配的字幕，试试更换关键词或检查字幕源配置。</p>
+        <p v-else-if="searched && !searching" class="muted-tip">
+          没有找到匹配的字幕，试试更换关键词或检查字幕源配置。
+        </p>
       </section>
 
       <p v-if="error" class="dialog-note error">{{ error }}</p>
@@ -99,12 +111,13 @@
     <template #footer>
       <button type="button" class="replica-btn" @click="emit('close')">关闭</button>
     </template>
-  </ModalDialog>
+  </GkDialog>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import ModalDialog from './ModalDialog.vue'
+import GkDialog from './geek-ui/GkDialog.vue'
+import GkTag from './geek-ui/GkTag.vue'
 import Icon from './Icon.vue'
 import { moviesApi, subtitleSourcesApi } from '../services/api'
 import { useAuthStore } from '../stores/auth'

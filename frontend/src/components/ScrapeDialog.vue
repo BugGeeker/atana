@@ -1,17 +1,23 @@
 <template>
-  <ModalDialog :open="open" title="刮削元数据" @close="emit('close')">
+  <GkDialog :open="open" title="刮削元数据" @close="emit('close')">
     <div class="scrape-form">
       <p class="dialog-note">
         先搜索并选择合适的条目，再将其片名、简介、封面、评分、分类与演员应用到当前影片。
       </p>
       <label class="field">
         <span>刮削源</span>
-        <select v-model.number="sourceId" class="select" :disabled="busy">
-          <option :value="0">使用默认（按优先级自动选择）</option>
-          <option v-for="source in sources" :key="source.id" :value="source.id" :disabled="!source.enabled">
-            {{ source.name }} · {{ scrapeTypeLabels[source.type] || source.type }}{{ source.enabled ? '' : '（已停用）' }}
-          </option>
-        </select>
+        <gk-select v-model.number="sourceId" :disabled="busy">
+          <gk-select-option :value="0">使用默认（按优先级自动选择）</gk-select-option>
+          <gk-select-option
+            v-for="source in sources"
+            :key="source.id"
+            :value="source.id"
+            :disabled="!source.enabled"
+          >
+            {{ source.name }} · {{ scrapeTypeLabels[source.type] || source.type
+            }}{{ source.enabled ? '' : '（已停用）' }}
+          </gk-select-option>
+        </gk-select>
       </label>
       <label class="field">
         <span>搜索关键词（可选）</span>
@@ -23,7 +29,12 @@
             :disabled="busy"
             @keyup.enter="search"
           />
-          <button type="button" class="replica-btn primary" :disabled="busy || !movie" @click="search">
+          <button
+            type="button"
+            class="replica-btn primary"
+            :disabled="busy || !movie"
+            @click="search"
+          >
             <Icon v-if="!searching" name="search" :size="14" />
             {{ searching ? '搜索中…' : '搜索' }}
           </button>
@@ -62,7 +73,9 @@
           </p>
           <p v-if="candidate.year || candidate.source_url" class="sub">
             <span v-if="candidate.year">{{ candidate.year }}</span>
-            <span v-if="candidate.year && candidate.source_url" class="sep" aria-hidden="true">·</span>
+            <span v-if="candidate.year && candidate.source_url" class="sep" aria-hidden="true"
+              >·</span
+            >
             <a
               v-if="candidate.source_url"
               :href="candidate.source_url"
@@ -92,14 +105,16 @@
     </p>
 
     <template #footer>
-      <button type="button" class="replica-btn" :disabled="busy" @click="emit('close')">关闭</button>
+      <button type="button" class="replica-btn" :disabled="busy" @click="emit('close')">
+        关闭
+      </button>
     </template>
-  </ModalDialog>
+  </GkDialog>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import ModalDialog from './ModalDialog.vue'
+import GkDialog from './geek-ui/GkDialog.vue'
 import Icon from './Icon.vue'
 import { moviesApi, scrapeSourcesApi } from '../services/api'
 import { useUiStore } from '../stores/ui'

@@ -29,19 +29,17 @@
             </div>
             <div class="hero-info">
               <div class="badges">
-                <span v-if="detail.code" class="badge accent" :title="`番号：${detail.code}`">{{
+                <GkTag v-if="detail.code" variant="accent" :title="`番号：${detail.code}`">{{
                   detail.code
-                }}</span>
-                <span v-if="detail.rating" class="badge gold">
+                }}</GkTag>
+                <GkTag v-if="detail.rating" variant="gold">
                   <Icon name="star" :size="11" filled />
                   {{ detail.rating.toFixed(1) }}
-                </span>
-                <span v-if="detail.certification" class="badge">{{ detail.certification }}</span>
-                <span v-if="detail.country" class="badge">{{ detail.country }}</span>
-                <span v-if="episodeTag" class="badge accent">{{ episodeTag }}</span>
-                <span v-if="detail.release_date" class="badge">
-                  {{ detail.release_date }}
-                </span>
+                </GkTag>
+                <GkTag v-if="detail.certification">{{ detail.certification }}</GkTag>
+                <GkTag v-if="detail.country">{{ detail.country }}</GkTag>
+                <GkTag v-if="episodeTag" variant="accent">{{ episodeTag }}</GkTag>
+                <GkTag v-if="detail.release_date">{{ detail.release_date }}</GkTag>
               </div>
               <img v-if="logoUrl" class="logo" :src="logoUrl" alt="" referrerpolicy="no-referrer" />
               <h2>{{ detail.title }}</h2>
@@ -55,9 +53,13 @@
                 {{ detail.overview || '暂无简介，可通过刮削或编辑影片补充。' }}
               </p>
               <div class="cats">
-                <span v-for="category in detail.categories" :key="category.id" class="cat-chip">
+                <GkTag
+                  v-for="category in detail.categories"
+                  :key="category.id"
+                  class="category-tag"
+                >
                   {{ category.display_name || category.raw_name }}
-                </span>
+                </GkTag>
                 <span v-if="!detail.categories.length" class="muted">暂无分类</span>
               </div>
             </div>
@@ -253,7 +255,7 @@
       @close="subtitleOpen = false"
       @updated="onUpdated"
     />
-    <ModalDialog :open="deleteOpen" title="删除影片" dialog-class="small" @close="closeDelete">
+    <GkDialog :open="deleteOpen" title="删除影片" size="small" @close="closeDelete">
       <p class="delete-summary">确定删除影片「{{ detail?.title }}」吗？请选择处理方式：</p>
       <label class="delete-option" :class="{ active: deleteMode === 'library' }">
         <input v-model="deleteMode" type="radio" value="library" />
@@ -286,7 +288,7 @@
           {{ deleting ? '正在删除…' : '删除' }}
         </GkButton>
       </template>
-    </ModalDialog>
+    </GkDialog>
   </section>
 </template>
 
@@ -295,8 +297,9 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import GkButton from '../components/geek-ui/GkButton.vue'
+import GkTag from '../components/geek-ui/GkTag.vue'
 import GkDropdownMenu, { type GkDropdownItem } from '../components/geek-ui/GkDropdownMenu.vue'
-import ModalDialog from '../components/ModalDialog.vue'
+import GkDialog from '../components/geek-ui/GkDialog.vue'
 import MovieFormDialog from '../components/MovieFormDialog.vue'
 import PlayerDialog from '../components/PlayerDialog.vue'
 import ScrapeDialog from '../components/ScrapeDialog.vue'
@@ -450,7 +453,6 @@ function goBack() {
   if (window.history.state?.back) router.back()
   else void router.push('/movies')
 }
-
 
 onMounted(() => {
   void loadOptions()
@@ -622,12 +624,9 @@ async function confirmDelete() {
   gap: 6px;
   margin-top: 4px;
 }
-.cat-chip {
-  padding: 3px 10px;
+.cats :deep(.category-tag) {
   border-radius: 999px;
-  background: var(--chip);
   color: var(--text);
-  font-size: var(--text-xs);
 }
 .muted {
   color: var(--muted);

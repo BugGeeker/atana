@@ -9,7 +9,9 @@
       </div>
     </div>
 
-    <p v-if="notice" class="dialog-note" :class="notice.ok ? 'success' : 'error'">{{ notice.message }}</p>
+    <p v-if="notice" class="dialog-note" :class="notice.ok ? 'success' : 'error'">
+      {{ notice.message }}
+    </p>
     <p v-if="error" class="dialog-note error">{{ error }}</p>
 
     <div v-if="loading" class="loading-state">
@@ -39,7 +41,9 @@
               </div>
             </td>
             <td>
-              <gk-badge class="badge accent">{{ scrapeTypeLabels[source.type] || source.type }}</gk-badge>
+              <gk-badge class="badge accent">{{
+                scrapeTypeLabels[source.type] || source.type
+              }}</gk-badge>
             </td>
             <td class="summary">{{ summaryOf(source) }}</td>
             <td>
@@ -64,7 +68,11 @@
                   <Icon name="pencil" :size="12" />
                   编辑
                 </gk-button>
-                <gk-button type="button" class="replica-btn small danger" @click="removeSource(source)">
+                <gk-button
+                  type="button"
+                  class="replica-btn small danger"
+                  @click="removeSource(source)"
+                >
                   <Icon name="trash" :size="12" />
                   删除
                 </gk-button>
@@ -80,7 +88,11 @@
       </table>
     </div>
 
-    <ModalDialog :open="modalOpen" :title="editing ? '编辑刮削源' : '添加刮削源'" @close="modalOpen = false">
+    <GkDialog
+      :open="modalOpen"
+      :title="editing ? '编辑刮削源' : '添加刮削源'"
+      @close="modalOpen = false"
+    >
       <form class="source-form" @submit.prevent="save">
         <div class="form-grid">
           <label class="field">
@@ -89,13 +101,18 @@
           </label>
           <label class="field">
             <span>类型 *</span>
-            <gk-select v-model="form.type" class="select" @change="onTypeChange">
-              <option v-for="(label, type) in scrapeTypeLabels" :key="type" :value="type">
+            <gk-select v-model="form.type" @change="onTypeChange">
+              <gk-select-option v-for="(label, type) in scrapeTypeLabels" :key="type" :value="type">
                 {{ label }}
-              </option>
+              </gk-select-option>
             </gk-select>
           </label>
-          <label v-for="field in fields" :key="field.key" class="field" :class="{ full: field.key === 'yaml' }">
+          <label
+            v-for="field in fields"
+            :key="field.key"
+            class="field"
+            :class="{ full: field.key === 'yaml' }"
+          >
             <span>{{ field.label }}</span>
             <textarea
               v-if="field.key === 'yaml'"
@@ -128,19 +145,21 @@
         <p v-if="formError" class="dialog-note error">{{ formError }}</p>
       </form>
       <template #footer>
-        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</gk-button>
+        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false"
+          >取消</gk-button
+        >
         <gk-button type="button" class="replica-btn primary" :disabled="saving" @click="save">
           {{ saving ? '保存中…' : '保存' }}
         </gk-button>
       </template>
-    </ModalDialog>
+    </GkDialog>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import Icon from '../components/Icon.vue'
-import ModalDialog from '../components/ModalDialog.vue'
+import GkDialog from '../components/geek-ui/GkDialog.vue'
 import { scrapeSourcesApi } from '../services/api'
 import { useUiStore } from '../stores/ui'
 import type { ScrapeSource } from '../types'
@@ -391,5 +410,4 @@ onMounted(load)
   font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
-
 </style>

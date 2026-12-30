@@ -9,7 +9,9 @@
       </div>
     </div>
 
-    <p v-if="notice" class="dialog-note" :class="notice.ok ? 'success' : 'error'">{{ notice.message }}</p>
+    <p v-if="notice" class="dialog-note" :class="notice.ok ? 'success' : 'error'">
+      {{ notice.message }}
+    </p>
     <p v-if="error" class="dialog-note error">{{ error }}</p>
 
     <div v-if="loading" class="loading-state">
@@ -39,7 +41,9 @@
               </div>
             </td>
             <td>
-              <gk-badge class="badge blue">{{ subtitleTypeLabels[source.type] || source.type }}</gk-badge>
+              <gk-badge class="badge blue">{{
+                subtitleTypeLabels[source.type] || source.type
+              }}</gk-badge>
             </td>
             <td class="summary">{{ summaryOf(source) }}</td>
             <td>
@@ -64,7 +68,11 @@
                   <Icon name="edit" :size="12" />
                   编辑
                 </gk-button>
-                <gk-button type="button" class="replica-btn small danger" @click="removeSource(source)">
+                <gk-button
+                  type="button"
+                  class="replica-btn small danger"
+                  @click="removeSource(source)"
+                >
                   <Icon name="trash" :size="12" />
                   删除
                 </gk-button>
@@ -80,7 +88,11 @@
       </table>
     </div>
 
-    <ModalDialog :open="modalOpen" :title="editing ? '编辑字幕源' : '添加字幕源'" @close="modalOpen = false">
+    <GkDialog
+      :open="modalOpen"
+      :title="editing ? '编辑字幕源' : '添加字幕源'"
+      @close="modalOpen = false"
+    >
       <form class="source-form" @submit.prevent="save">
         <div class="form-grid">
           <label class="field">
@@ -89,13 +101,22 @@
           </label>
           <label class="field">
             <span>类型 *</span>
-            <gk-select v-model="form.type" class="select" @change="onTypeChange">
-              <option v-for="(label, type) in subtitleTypeLabels" :key="type" :value="type">
+            <gk-select v-model="form.type" @change="onTypeChange">
+              <gk-select-option
+                v-for="(label, type) in subtitleTypeLabels"
+                :key="type"
+                :value="type"
+              >
                 {{ label }}
-              </option>
+              </gk-select-option>
             </gk-select>
           </label>
-          <label v-for="field in fields" :key="field.key" class="field" :class="{ full: field.key === 'search_url' }">
+          <label
+            v-for="field in fields"
+            :key="field.key"
+            class="field"
+            :class="{ full: field.key === 'search_url' }"
+          >
             <span>{{ field.label }}</span>
             <gk-input
               v-model="form.config[field.key]"
@@ -111,24 +132,28 @@
           </div>
         </div>
         <p class="dialog-note">
-          自定义字幕源需返回 JSON：{"items":[{"title":"...","language":"zh","format":"srt","url":"..."}]}，地址支持 {query} 占位符。
+          自定义字幕源需返回
+          JSON：{"items":[{"title":"...","language":"zh","format":"srt","url":"..."}]}，地址支持
+          {query} 占位符。
         </p>
         <p v-if="formError" class="dialog-note error">{{ formError }}</p>
       </form>
       <template #footer>
-        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</gk-button>
+        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false"
+          >取消</gk-button
+        >
         <gk-button type="button" class="replica-btn primary" :disabled="saving" @click="save">
           {{ saving ? '保存中…' : '保存' }}
         </gk-button>
       </template>
-    </ModalDialog>
+    </GkDialog>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import Icon from '../components/Icon.vue'
-import ModalDialog from '../components/ModalDialog.vue'
+import GkDialog from '../components/geek-ui/GkDialog.vue'
 import { subtitleSourcesApi } from '../services/api'
 import { useUiStore } from '../stores/ui'
 import type { SubtitleSource } from '../types'
@@ -144,7 +169,12 @@ const modalOpen = ref(false)
 const editing = ref<SubtitleSource | null>(null)
 const saving = ref(false)
 const formError = ref('')
-const form = reactive<{ name: string; type: string; config: Record<string, string>; enabled: boolean }>({
+const form = reactive<{
+  name: string
+  type: string
+  config: Record<string, string>
+  enabled: boolean
+}>({
   name: '',
   type: 'thunder',
   config: {},

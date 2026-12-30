@@ -9,7 +9,7 @@
       aria-label="打开导航"
       title="打开导航"
       @click="ui.sidebarOpen = !ui.sidebarOpen"
-      >
+    >
       <Icon name="home" :size="18" />
     </GkButton>
     <GkButton
@@ -84,16 +84,12 @@
           title="查看后台任务"
           aria-label="后台任务"
           @click="openTasks"
-          >
+        >
           <Icon name="clipboardSearch" :size="16" />
         </GkButton>
       </span>
 
-      <GkDropdownMenu
-        :items="userMenuItems"
-        placement="right"
-        @select="selectUserMenuItem"
-      >
+      <GkDropdownMenu :items="userMenuItems" placement="right" @select="selectUserMenuItem">
         <template #trigger>
           <GkButton
             type="button"
@@ -124,7 +120,7 @@
 
     <ChangePasswordDialog :open="passwordOpen" @close="passwordOpen = false" />
 
-    <ModalDialog :open="taskOpen" title="后台任务" dialog-class="wide" @close="closeTasks">
+    <GkDialog :open="taskOpen" title="后台任务" size="large" @close="closeTasks">
       <div v-if="!taskItems.length" class="task-empty">暂无后台任务</div>
       <ul v-else class="task-list">
         <li
@@ -194,7 +190,7 @@
         </GkButton>
         <GkButton type="button" class="replica-btn primary" @click="closeTasks">关闭</GkButton>
       </template>
-    </ModalDialog>
+    </GkDialog>
   </header>
 </template>
 
@@ -203,7 +199,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import ChangePasswordDialog from './ChangePasswordDialog.vue'
 import Icon from './Icon.vue'
-import ModalDialog from './ModalDialog.vue'
+import GkDialog from './geek-ui/GkDialog.vue'
 import GkButton from '../components/geek-ui/GkButton.vue'
 import GkDropdownMenu from '../components/geek-ui/GkDropdownMenu.vue'
 import GkInput from '../components/geek-ui/GkInput.vue'
@@ -220,7 +216,7 @@ const route = useRoute()
 const router = useRouter()
 
 const searchWrap = ref<HTMLElement | null>(null)
-const searchInput = ref<HTMLInputElement | null>(null)
+const searchInput = ref<InstanceType<typeof GkInput> | null>(null)
 const search = ref('')
 const searchOpen = ref(false)
 const passwordOpen = ref(false)
@@ -788,7 +784,6 @@ onBeforeUnmount(() => {
   .search {
     height: 42px;
   }
-
 }
 
 .task-btn {

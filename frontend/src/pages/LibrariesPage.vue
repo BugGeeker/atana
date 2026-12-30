@@ -2,7 +2,12 @@
   <section class="page">
     <div class="page-head">
       <div class="page-actions">
-        <gk-button v-if="auth.isAdmin" type="button" class="replica-btn primary" @click="openCreate">
+        <gk-button
+          v-if="auth.isAdmin"
+          type="button"
+          class="replica-btn primary"
+          @click="openCreate"
+        >
           <Icon name="plus" :size="14" />
           添加媒体库
         </gk-button>
@@ -105,110 +110,47 @@
               : '请联系管理员为当前账号分配媒体库权限。'
           }}
         </p>
-        <gk-button v-if="auth.isAdmin" type="button" class="replica-btn primary" @click="openCreate">
+        <gk-button
+          v-if="auth.isAdmin"
+          type="button"
+          class="replica-btn primary"
+          @click="openCreate"
+        >
           <Icon name="plus" :size="14" />
           添加媒体库
         </gk-button>
       </div>
     </template>
 
-    <ModalDialog
+    <LibraryDialog
       :open="modalOpen"
-      :title="editing ? '编辑媒体库' : '添加媒体库'"
+      :library="editing"
       @close="modalOpen = false"
-    >
-      <form class="library-form" @submit.prevent="save">
-        <div class="form-grid">
-          <label class="field full">
-            <span>媒体库名称 *</span>
-            <gk-input v-model="form.name" class="input" placeholder="如 电影库" required />
-          </label>
-          <label class="field full">
-            <span>描述</span>
-            <gk-input
-              v-model="form.description"
-              class="input"
-              placeholder="可选，便于识别媒体库用途"
-            />
-          </label>
-          <label class="field">
-            <span>媒体类型</span>
-            <gk-select v-model="form.media_type" class="select">
-              <option value="movie">电影</option>
-              <option value="tv">电视剧</option>
-            </gk-select>
-            <small>电视剧库会按 S01E01 / 第 1 集 等规则解析单集并刮削剧集信息。</small>
-          </label>
-          <label class="field">
-            <span>存储位置 *</span>
-            <gk-select v-model.number="form.storage_id" class="select" required>
-              <option :value="0" disabled>请选择存储</option>
-              <option v-for="storage in storages" :key="storage.id" :value="storage.id">
-                {{ storage.name }}（{{ storageTypeLabels[storage.type] || storage.type }}）
-              </option>
-            </gk-select>
-            <small v-if="!storages.length">暂无存储位置，请先由管理员在「存储位置」中添加。</small>
-          </label>
-          <label class="field">
-            <span>媒体库根路径</span>
-            <gk-input v-model="form.root_path" class="input" placeholder="相对于存储根目录，如 电影" />
-          </label>
-          <label class="field full">
-            <span>默认刮削源</span>
-            <gk-select v-model.number="form.scrape_source_id" class="select">
-              <option :value="0">不指定（按刮削源优先级自动选择）</option>
-              <option v-for="source in scrapeSources" :key="source.id" :value="source.id">
-                {{ source.name }} · {{ scrapeTypeLabels[source.type] || source.type }}
-              </option>
-            </gk-select>
-          </label>
-        </div>
-        <p v-if="formError" class="dialog-note error">{{ formError }}</p>
-      </form>
-      <template #footer>
-        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">
-          取消
-        </gk-button>
-        <gk-button type="button" class="replica-btn primary" :disabled="saving" @click="save">
-          {{ saving ? '保存中…' : '保存' }}
-        </gk-button>
-      </template>
-    </ModalDialog>
+      @saved="load"
+    />
   </section>
 </template>
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import Icon from '../components/Icon.vue'
-import ModalDialog from '../components/ModalDialog.vue'
-import { librariesApi, scrapeSourcesApi, storagesApi } from '../services/api'
+import LibraryDialog from '../components/LibraryDialog.vue'
+import { librariesApi, scrapeSourcesApi } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
-import type { Library, ScanStatus, ScrapeSource, StorageItem } from '../types'
+import type { Library, ScanStatus, ScrapeSource } from '../types'
 import { scrapeTypeLabels, storageTypeLabels } from '../utils/format'
 
 const auth = useAuthStore()
 const ui = useUiStore()
 const libraries = ref<Library[]>([])
-const storages = ref<StorageItem[]>([])
 const scrapeSources = ref<ScrapeSource[]>([])
 const loading = ref(true)
 const error = ref('')
 const modalOpen = ref(false)
 const editing = ref<Library | null>(null)
-const saving = ref(false)
-const formError = ref('')
 const scanMap = reactive<Record<number, ScanStatus>>({})
 const timers = new Map<number, number>()
-
-const form = reactive({
-  name: '',
-  description: '',
-  storage_id: 0,
-  root_path: '',
-  scrape_source_id: 0,
-  media_type: 'movie' as 'movie' | 'tv',
-})
 
 function storageIcon(type: string): string {
   switch (type) {
@@ -242,14 +184,6 @@ async function load() {
     ])
     libraries.value = libraryResult.items
     scrapeSources.value = sourceResult.items
-    if (auth.isAdmin) {
-      try {
-        const storageResult = await storagesApi.list()
-        storages.value = storageResult.items
-      } catch {
-        storages.value = []
-      }
-    }
   } catch (err) {
     error.value = (err as Error).message
   } finally {
@@ -259,67 +193,12 @@ async function load() {
 
 function openCreate() {
   editing.value = null
-  Object.assign(form, {
-    name: '',
-    description: '',
-    storage_id: storages.value[0]?.id ?? 0,
-    root_path: '',
-    scrape_source_id: scrapeSources.value[0]?.id ?? 0,
-    media_type: 'movie',
-  })
-  formError.value = ''
   modalOpen.value = true
 }
 
 function openEdit(library: Library) {
   editing.value = library
-  Object.assign(form, {
-    name: library.name,
-    description: library.description,
-    storage_id: library.storage_id,
-    root_path: library.root_path,
-    scrape_source_id: library.scrape_source_id,
-    media_type: library.media_type === 'tv' ? 'tv' : 'movie',
-  })
-  formError.value = ''
   modalOpen.value = true
-}
-
-async function save() {
-  if (saving.value) return
-  formError.value = ''
-  if (!form.name.trim()) {
-    formError.value = '请填写媒体库名称'
-    return
-  }
-  if (!form.storage_id) {
-    formError.value = '请选择存储位置'
-    return
-  }
-  saving.value = true
-  try {
-    const payload = {
-      name: form.name.trim(),
-      description: form.description.trim(),
-      storage_id: form.storage_id,
-      root_path: form.root_path.trim(),
-      scrape_source_id: form.scrape_source_id,
-      media_type: form.media_type,
-    }
-    if (editing.value) {
-      await librariesApi.update(editing.value.id, payload)
-      ui.pushToast('媒体库已更新')
-    } else {
-      await librariesApi.create(payload)
-      ui.pushToast('媒体库已创建')
-    }
-    modalOpen.value = false
-    await load()
-  } catch (err) {
-    formError.value = (err as Error).message
-  } finally {
-    saving.value = false
-  }
 }
 
 async function removeLibrary(library: Library) {
@@ -571,11 +450,6 @@ onBeforeUnmount(() => {
   font-size: var(--text-xs);
 }
 
-.library-form {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
 
 @media (width <= 760px) {
   .library-grid {

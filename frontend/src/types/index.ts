@@ -269,6 +269,13 @@ export interface StorageItem {
   created_at?: string
 }
 
+export interface StorageEntry {
+  name: string
+  path: string
+  is_dir: boolean
+  size: number
+}
+
 export interface ScrapeSource {
   id: number
   name: string

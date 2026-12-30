@@ -18,17 +18,17 @@
         </div>
       </div>
       <div class="test-controls">
-        <gk-select v-model.number="testProviderId" class="select test-provider" :disabled="testBusy">
-          <option :value="0">默认（第一个启用的服务）</option>
-          <option v-for="provider in providers" :key="provider.id" :value="provider.id">
+        <gk-select v-model.number="testProviderId" class="test-provider" :disabled="testBusy">
+          <gk-select-option :value="0">默认（第一个启用的服务）</gk-select-option>
+          <gk-select-option v-for="provider in providers" :key="provider.id" :value="provider.id">
             {{ provider.name }}{{ provider.enabled ? '' : '（已停用）' }}
-          </option>
+          </gk-select-option>
         </gk-select>
-        <gk-select v-model="testTarget" class="select test-lang" :disabled="testBusy">
-          <option value="zh-CN">简体中文</option>
-          <option value="en">英语</option>
-          <option value="ja">日语</option>
-          <option value="ko">韩语</option>
+        <gk-select v-model="testTarget" class="test-lang" :disabled="testBusy">
+          <gk-select-option value="zh-CN">简体中文</gk-select-option>
+          <gk-select-option value="en">英语</gk-select-option>
+          <gk-select-option value="ja">日语</gk-select-option>
+          <gk-select-option value="ko">韩语</gk-select-option>
         </gk-select>
         <gk-input
           v-model="testText"
@@ -37,7 +37,12 @@
           :disabled="testBusy"
           @keydown.enter="runTest"
         />
-        <gk-button type="button" class="replica-btn primary" :disabled="testBusy || !testText.trim()" @click="runTest">
+        <gk-button
+          type="button"
+          class="replica-btn primary"
+          :disabled="testBusy || !testText.trim()"
+          @click="runTest"
+        >
           {{ testBusy ? '翻译中…' : '翻译测试' }}
         </gk-button>
       </div>
@@ -45,7 +50,9 @@
       <p v-if="testError" class="dialog-note error">{{ testError }}</p>
     </div>
 
-    <p v-if="notice" class="dialog-note" :class="notice.ok ? 'success' : 'error'">{{ notice.message }}</p>
+    <p v-if="notice" class="dialog-note" :class="notice.ok ? 'success' : 'error'">
+      {{ notice.message }}
+    </p>
     <p v-if="error" class="dialog-note error">{{ error }}</p>
 
     <div v-if="loading" class="loading-state">
@@ -75,7 +82,9 @@
               </div>
             </td>
             <td>
-              <gk-badge class="badge accent">{{ translateTypeLabels[provider.type] || provider.type }}</gk-badge>
+              <gk-badge class="badge accent">{{
+                translateTypeLabels[provider.type] || provider.type
+              }}</gk-badge>
             </td>
             <td class="summary">{{ summaryOf(provider) }}</td>
             <td>
@@ -100,7 +109,11 @@
                   <Icon name="edit" :size="12" />
                   编辑
                 </gk-button>
-                <gk-button type="button" class="replica-btn small danger" @click="removeProvider(provider)">
+                <gk-button
+                  type="button"
+                  class="replica-btn small danger"
+                  @click="removeProvider(provider)"
+                >
                   <Icon name="trash" :size="12" />
                   删除
                 </gk-button>
@@ -116,7 +129,11 @@
       </table>
     </div>
 
-    <ModalDialog :open="modalOpen" :title="editing ? '编辑翻译服务' : '添加翻译服务'" @close="modalOpen = false">
+    <GkDialog
+      :open="modalOpen"
+      :title="editing ? '编辑翻译服务' : '添加翻译服务'"
+      @close="modalOpen = false"
+    >
       <form class="source-form" @submit.prevent="save">
         <div class="form-grid">
           <label class="field">
@@ -125,10 +142,14 @@
           </label>
           <label class="field">
             <span>类型 *</span>
-            <gk-select v-model="form.type" class="select" @change="onTypeChange">
-              <option v-for="(label, type) in translateTypeLabels" :key="type" :value="type">
+            <gk-select v-model="form.type" @change="onTypeChange">
+              <gk-select-option
+                v-for="(label, type) in translateTypeLabels"
+                :key="type"
+                :value="type"
+              >
                 {{ label }}
-              </option>
+              </gk-select-option>
             </gk-select>
           </label>
           <label v-for="field in fields" :key="field.key" class="field">
@@ -146,23 +167,28 @@
             <gk-switch v-model="form.enabled" aria-label="启用翻译服务" />
           </div>
         </div>
-        <p class="dialog-note">Google 翻译使用公共接口无需密钥；其余服务的密钥请参考各平台开放平台文档获取。</p>
+        <p class="dialog-note">
+          Google 翻译使用公共接口无需密钥；其余服务的密钥请参考各平台开放平台文档获取。
+        </p>
         <p v-if="formError" class="dialog-note error">{{ formError }}</p>
       </form>
       <template #footer>
-        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</gk-button>
+        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false"
+          >取消</gk-button
+        >
         <gk-button type="button" class="replica-btn primary" :disabled="saving" @click="save">
           {{ saving ? '保存中…' : '保存' }}
         </gk-button>
       </template>
-    </ModalDialog>
+    </GkDialog>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import Icon from '../components/Icon.vue'
-import ModalDialog from '../components/ModalDialog.vue'
+import GkSelect from '../components/geek-ui/GkSelect.vue'
+import GkDialog from '../components/geek-ui/GkDialog.vue'
 import { translateProvidersApi } from '../services/api'
 import { useUiStore } from '../stores/ui'
 import type { TranslateProvider } from '../types'
@@ -178,7 +204,12 @@ const modalOpen = ref(false)
 const editing = ref<TranslateProvider | null>(null)
 const saving = ref(false)
 const formError = ref('')
-const form = reactive<{ name: string; type: string; config: Record<string, string>; enabled: boolean }>({
+const form = reactive<{
+  name: string
+  type: string
+  config: Record<string, string>
+  enabled: boolean
+}>({
   name: '',
   type: 'google',
   config: {},

@@ -7,17 +7,29 @@
       </div>
       <div v-if="auth.isAdmin" class="translate-bar">
         <Icon name="translate" :size="15" />
-        <gk-select v-model.number="providerId" class="select provider-select" :disabled="translating">
-          <option :value="0">默认翻译服务</option>
-          <option v-for="provider in providers" :key="provider.id" :value="provider.id" :disabled="!provider.enabled">
+        <gk-select v-model.number="providerId" class="provider-select" :disabled="translating">
+          <gk-select-option :value="0">默认翻译服务</gk-select-option>
+          <gk-select-option
+            v-for="provider in providers"
+            :key="provider.id"
+            :value="provider.id"
+            :disabled="!provider.enabled"
+          >
             {{ provider.name }}{{ provider.enabled ? '' : '（已停用）' }}
-          </option>
+          </gk-select-option>
         </gk-select>
-        <gk-button type="button" class="replica-btn accent small" :disabled="translating" @click="translateAll">
+        <gk-button
+          type="button"
+          class="replica-btn accent small"
+          :disabled="translating"
+          @click="translateAll"
+        >
           {{ translating ? '翻译中…' : '翻译未本地化分类' }}
         </gk-button>
       </div>
-      <span class="count">共 <b>{{ filtered.length }}</b> 个分类</span>
+      <span class="count"
+        >共 <b>{{ filtered.length }}</b> 个分类</span
+      >
     </div>
 
     <p v-if="notice" class="dialog-note success">{{ notice }}</p>
@@ -45,7 +57,11 @@
             </td>
             <td>
               <b>{{ category.display_name || category.raw_name }}</b>
-              <gk-badge v-if="category.display_name === category.raw_name" class="badge warn untranslated">未翻译</gk-badge>
+              <gk-badge
+                v-if="category.display_name === category.raw_name"
+                class="badge warn untranslated"
+                >未翻译</gk-badge
+              >
             </td>
             <td class="muted">{{ category.movie_count ?? 0 }}</td>
             <td>
@@ -62,7 +78,11 @@
                   <Icon name="edit" :size="12" />
                   编辑
                 </gk-button>
-                <gk-button type="button" class="replica-btn small danger" @click="removeCategory(category)">
+                <gk-button
+                  type="button"
+                  class="replica-btn small danger"
+                  @click="removeCategory(category)"
+                >
                   <Icon name="trash" :size="12" />
                   删除
                 </gk-button>
@@ -79,7 +99,12 @@
       </table>
     </div>
 
-    <ModalDialog :open="modalOpen" :title="editing ? '编辑分类' : '添加分类'" dialog-class="small" @close="modalOpen = false">
+    <GkDialog
+      :open="modalOpen"
+      :title="editing ? '编辑分类' : '添加分类'"
+      size="small"
+      @close="modalOpen = false"
+    >
       <form class="category-form" @submit.prevent="save">
         <label class="field">
           <span>原始分类名 *</span>
@@ -88,7 +113,11 @@
         </label>
         <label class="field">
           <span>显示分类名</span>
-          <gk-input v-model="form.display_name" class="input" placeholder="留空则与原始分类名相同" />
+          <gk-input
+            v-model="form.display_name"
+            class="input"
+            placeholder="留空则与原始分类名相同"
+          />
         </label>
         <div class="visible-row">
           <span>在筛选与展示中可见</span>
@@ -97,19 +126,21 @@
         <p v-if="formError" class="dialog-note error">{{ formError }}</p>
       </form>
       <template #footer>
-        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</gk-button>
+        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false"
+          >取消</gk-button
+        >
         <gk-button type="button" class="replica-btn primary" :disabled="saving" @click="save">
           {{ saving ? '保存中…' : '保存' }}
         </gk-button>
       </template>
-    </ModalDialog>
+    </GkDialog>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import Icon from '../components/Icon.vue'
-import ModalDialog from '../components/ModalDialog.vue'
+import GkDialog from '../components/geek-ui/GkDialog.vue'
 import { categoriesApi, translateProvidersApi } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'

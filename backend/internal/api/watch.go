@@ -28,6 +28,7 @@ const (
 // dirs 以规范化后的路径作为键，值为实际添加到 fsnotify 的路径。
 type watchedLibrary struct {
 	id    uint
+	root  string
 	dirs  map[string]string
 	timer *time.Timer
 }
@@ -121,13 +122,23 @@ func (w *libraryWatcher) RefreshAll() {
 		if !ok {
 			continue
 		}
-		lib := &watchedLibrary{id: libraries[i].ID, dirs: map[string]string{}}
+		lib := &watchedLibrary{id: libraries[i].ID, root: filepath.Clean(root), dirs: map[string]string{}}
 		w.libs[lib.id] = lib
-		w.addDirLocked(lib, root, 0)
+		watchRoot := root
+		if info, err := os.Stat(root); err != nil || !info.IsDir() {
+			watchRoot = nearestExistingDirectory(root)
+		}
+		if watchRoot != "" {
+			if watchRoot == root {
+				w.addDirLocked(lib, watchRoot, 0)
+			} else {
+				w.addWatchLocked(lib, watchRoot)
+			}
+		}
 	}
 }
 
-// localLibraryRoot 返回本地存储媒体库对应的实际目录，非本地存储或目录不可访问时返回 false。
+// localLibraryRoot 返回本地存储媒体库对应的目标目录；非本地存储或路径无效时返回 false。
 func (s *Server) localLibraryRoot(library *model.Library) (string, bool) {
 	var storage model.Storage
 	if err := s.db.First(&storage, library.StorageID).Error; err != nil {
@@ -148,18 +159,27 @@ func (s *Server) localLibraryRoot(library *model.Library) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	info, err := os.Stat(full)
-	if err != nil || !info.IsDir() {
-		return "", false
-	}
 	return full, true
 }
 
-// addDirLocked 递归监听目录及其子目录，调用方需持有锁。
-func (w *libraryWatcher) addDirLocked(lib *watchedLibrary, dir string, depth int) {
-	if depth > watchMaxDepth {
-		return
+// nearestExistingDirectory 找到目标路径最近的现存目录，用于在媒体库根目录尚未创建时监听其创建。
+func nearestExistingDirectory(path string) string {
+	current := filepath.Clean(path)
+	for {
+		info, err := os.Stat(current)
+		if err == nil && info.IsDir() {
+			return current
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			return ""
+		}
+		current = parent
 	}
+}
+
+// addWatchLocked 只监听单个目录，调用方需持有锁。
+func (w *libraryWatcher) addWatchLocked(lib *watchedLibrary, dir string) {
 	key := watchKey(dir)
 	if _, exists := lib.dirs[key]; exists {
 		return
@@ -172,6 +192,21 @@ func (w *libraryWatcher) addDirLocked(lib *watchedLibrary, dir string, depth int
 		w.dirToLib[key] = map[uint]bool{}
 	}
 	w.dirToLib[key][lib.id] = true
+}
+
+// addDirLocked 递归监听目录及其子目录，调用方需持有锁。
+func (w *libraryWatcher) addDirLocked(lib *watchedLibrary, dir string, depth int) {
+	if depth > watchMaxDepth {
+		return
+	}
+	key := watchKey(dir)
+	if _, exists := lib.dirs[key]; exists {
+		return
+	}
+	w.addWatchLocked(lib, dir)
+	if _, exists := lib.dirs[key]; !exists {
+		return
+	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return
@@ -223,37 +258,64 @@ func (w *libraryWatcher) handle(event fsnotify.Event) {
 	if info, err := os.Stat(name); err == nil {
 		isDir = info.IsDir()
 	} else {
-		// 已不存在的路径：若命中已监听目录，或没有扩展名，则视为目录被移除或重命名。
 		w.mu.Lock()
 		_, watchedDir := w.dirToLib[watchKey(name)]
 		w.mu.Unlock()
 		isDir = watchedDir || filepath.Ext(name) == ""
 	}
-	if isDir {
+
+	for _, id := range libIDs {
 		w.mu.Lock()
-		if event.Op&fsnotify.Create != 0 {
-			for _, id := range libIDs {
-				if lib := w.libs[id]; lib != nil {
-					w.addDirLocked(lib, name, 0)
-				}
-			}
-		} else if event.Op&fsnotify.Remove != 0 {
-			w.removeTreeLocked(name)
+		lib := w.libs[id]
+		if lib == nil {
+			w.mu.Unlock()
+			continue
 		}
-		// 目录重命名时保留旧路径的监听记录：监听句柄会跟随目录移动，
-		// 后续变动仍可能以旧路径上报，保留映射才能继续触发扫描。
+		inLibrary := pathWithin(lib.root, name)
+		isRootAncestor := pathWithin(name, lib.root)
+		shouldTrigger := false
+
+		if isDir && isRootAncestor && event.Op&fsnotify.Create != 0 {
+			// 媒体库根目录可能还不存在；逐级接管其创建路径，直到根目录出现。
+			if watchKey(name) == watchKey(lib.root) {
+				w.addDirLocked(lib, lib.root, 0)
+				shouldTrigger = true
+			} else {
+				w.addWatchLocked(lib, name)
+			}
+		} else if inLibrary {
+			if isDir {
+				if event.Op&fsnotify.Create != 0 {
+					w.addDirLocked(lib, name, 0)
+				} else if event.Op&fsnotify.Remove != 0 {
+					w.removeTreeLocked(name)
+					if watchKey(name) == watchKey(lib.root) {
+						if anchor := nearestExistingDirectory(lib.root); anchor != "" {
+						w.addWatchLocked(lib, anchor)
+						shouldTrigger = false
+					}
+				}
+				}
+				// Rename 事件保留旧路径的监听记录，以兼容 fsnotify 的路径上报行为。
+				shouldTrigger = event.Op&(fsnotify.Create|fsnotify.Remove|fsnotify.Rename) != 0
+			} else {
+				shouldTrigger = isVideoFile(filepath.Base(name))
+			}
+		}
 		w.mu.Unlock()
-		for _, id := range libIDs {
+		if shouldTrigger {
 			w.trigger(id)
 		}
-		return
 	}
-	if !isVideoFile(filepath.Base(name)) {
-		return
+}
+
+// pathWithin 判断 target 是否等于或位于 base 目录内。
+func pathWithin(base, target string) bool {
+	rel, err := filepath.Rel(base, target)
+	if err != nil {
+		return false
 	}
-	for _, id := range libIDs {
-		w.trigger(id)
-	}
+	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
 }
 
 // trigger 重置防抖计时器，待文件变动稳定后触发扫描。

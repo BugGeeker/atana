@@ -9,7 +9,9 @@
       </div>
     </div>
 
-    <p v-if="notice" class="dialog-note" :class="notice.ok ? 'success' : 'error'">{{ notice.message }}</p>
+    <p v-if="notice" class="dialog-note" :class="notice.ok ? 'success' : 'error'">
+      {{ notice.message }}
+    </p>
     <p v-if="error" class="dialog-note error">{{ error }}</p>
 
     <div v-if="loading" class="loading-state">
@@ -39,7 +41,9 @@
               </div>
             </td>
             <td>
-              <gk-badge class="badge blue">{{ storageTypeLabels[storage.type] || storage.type }}</gk-badge>
+              <gk-badge class="badge blue">{{
+                storageTypeLabels[storage.type] || storage.type
+              }}</gk-badge>
             </td>
             <td class="summary">{{ configSummary(storage) }}</td>
             <td>
@@ -64,7 +68,11 @@
                   <Icon name="edit" :size="12" />
                   编辑
                 </gk-button>
-                <gk-button type="button" class="replica-btn small danger" @click="removeStorage(storage)">
+                <gk-button
+                  type="button"
+                  class="replica-btn small danger"
+                  @click="removeStorage(storage)"
+                >
                   <Icon name="trash" :size="12" />
                   删除
                 </gk-button>
@@ -80,7 +88,11 @@
       </table>
     </div>
 
-    <ModalDialog :open="modalOpen" :title="editing ? '编辑存储' : '添加存储'" @close="modalOpen = false">
+    <GkDialog
+      :open="modalOpen"
+      :title="editing ? '编辑存储' : '添加存储'"
+      @close="modalOpen = false"
+    >
       <form class="storage-form" @submit.prevent="save">
         <div class="form-grid">
           <label class="field">
@@ -89,13 +101,22 @@
           </label>
           <label class="field">
             <span>存储类型 *</span>
-            <gk-select v-model="form.type" class="select">
-              <option v-for="(label, type) in storageTypeLabels" :key="type" :value="type">
+            <gk-select v-model="form.type">
+              <gk-select-option
+                v-for="(label, type) in storageTypeLabels"
+                :key="type"
+                :value="type"
+              >
                 {{ label }}
-              </option>
+              </gk-select-option>
             </gk-select>
           </label>
-          <label v-for="field in fields" :key="field.key" class="field" :class="{ full: field.key === 'yaml' }">
+          <label
+            v-for="field in fields"
+            :key="field.key"
+            class="field"
+            :class="{ full: field.key === 'yaml' }"
+          >
             <span>{{ field.label }}</span>
             <gk-input
               v-model="form.config[field.key]"
@@ -114,28 +135,25 @@
         <p v-if="formError" class="dialog-note error">{{ formError }}</p>
       </form>
       <template #footer>
-        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</gk-button>
+        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false"
+          >取消</gk-button
+        >
         <gk-button type="button" class="replica-btn primary" :disabled="saving" @click="save">
           {{ saving ? '保存中…' : '保存' }}
         </gk-button>
       </template>
-    </ModalDialog>
+    </GkDialog>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import Icon from '../components/Icon.vue'
-import ModalDialog from '../components/ModalDialog.vue'
+import GkDialog from '../components/geek-ui/GkDialog.vue'
 import { storagesApi } from '../services/api'
 import { useUiStore } from '../stores/ui'
 import type { StorageItem } from '../types'
-import {
-  formatDateTime,
-  storageFields,
-  storageTypeLabels,
-  type FieldDef,
-} from '../utils/format'
+import { formatDateTime, storageFields, storageTypeLabels, type FieldDef } from '../utils/format'
 
 const ui = useUiStore()
 const storages = ref<StorageItem[]>([])
@@ -147,7 +165,12 @@ const modalOpen = ref(false)
 const editing = ref<StorageItem | null>(null)
 const saving = ref(false)
 const formError = ref('')
-const form = reactive<{ name: string; type: string; config: Record<string, string>; enabled: boolean }>({
+const form = reactive<{
+  name: string
+  type: string
+  config: Record<string, string>
+  enabled: boolean
+}>({
   name: '',
   type: 'local',
   config: {},

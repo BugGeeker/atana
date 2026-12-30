@@ -49,10 +49,10 @@
             <p v-else>无法获取健康检查信息</p>
           </div>
         </div>
-        <span v-if="health?.status === 'ok'" class="badge success">
+        <GkTag v-if="health?.status === 'ok'" variant="success">
           <Icon name="check" :size="11" />
           运行正常
-        </span>
+        </GkTag>
       </div>
 
       <div class="section-head">
@@ -100,6 +100,7 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import GkButton from '../components/geek-ui/GkButton.vue'
+import GkTag from '../components/geek-ui/GkTag.vue'
 import MovieCard from '../components/MovieCard.vue'
 import MovieFormDialog from '../components/MovieFormDialog.vue'
 import PlayerDialog from '../components/PlayerDialog.vue'

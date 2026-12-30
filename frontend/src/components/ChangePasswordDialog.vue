@@ -1,5 +1,5 @@
 <template>
-  <ModalDialog :open="open" title="修改密码" dialog-class="small" @close="emit('close')">
+  <GkDialog :open="open" title="修改密码" size="small" @close="emit('close')">
     <form class="password-form" @submit.prevent="submit">
       <p class="dialog-note">请输入当前密码并设置至少 6 位的新密码。</p>
       <label class="field">
@@ -44,12 +44,12 @@
         {{ saving ? '提交中…' : '确认修改' }}
       </button>
     </template>
-  </ModalDialog>
+  </GkDialog>
 </template>
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import ModalDialog from './ModalDialog.vue'
+import GkDialog from './geek-ui/GkDialog.vue'
 import { authApi } from '../services/api'
 import { useUiStore } from '../stores/ui'
 

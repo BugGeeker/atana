@@ -20,6 +20,7 @@ import type {
   Series,
   SeriesDetail,
   Stats,
+  StorageEntry,
   StorageItem,
   Subtitle,
   SubtitleCandidate,
@@ -389,6 +390,12 @@ export const storagesApi = {
   },
   async test(id: number) {
     const { data } = await http.post<{ ok: boolean; message: string }>(`/api/storages/${id}/test`)
+    return data
+  },
+  async files(id: number, path = '') {
+    const { data } = await http.get<{ items: StorageEntry[] }>(`/api/storages/${id}/files`, {
+      params: { path },
+    })
     return data
   },
 }

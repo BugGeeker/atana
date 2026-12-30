@@ -21,13 +21,13 @@
         <div class="hero">
           <div class="hero-info">
             <div class="badges">
-              <span v-if="episodeTag" class="badge accent">{{ episodeTag }}</span>
-              <span v-if="detail.rating" class="badge gold">
+              <GkTag v-if="episodeTag" variant="accent">{{ episodeTag }}</GkTag>
+              <GkTag v-if="detail.rating" variant="gold">
                 <Icon name="star" :size="11" filled />
                 {{ detail.rating.toFixed(1) }}
-              </span>
-              <span v-if="detail.release_date" class="badge">{{ detail.release_date }}</span>
-              <span v-if="detail.resolution" class="badge">{{ detail.resolution }}</span>
+              </GkTag>
+              <GkTag v-if="detail.release_date">{{ detail.release_date }}</GkTag>
+              <GkTag v-if="detail.resolution">{{ detail.resolution }}</GkTag>
             </div>
             <p class="series-line">
               <RouterLink
@@ -48,7 +48,14 @@
           </div>
 
           <div class="hero-actions">
-            <GkButton v-if="detail.has_file" variant="primary" size="large" shape="round" class="play-btn" @click="openPlayer">
+            <GkButton
+              v-if="detail.has_file"
+              variant="primary"
+              size="large"
+              shape="round"
+              class="play-btn"
+              @click="openPlayer"
+            >
               <template #icon><Icon name="playerPlayFilled" :size="24" filled /></template>
               播放
             </GkButton>
@@ -108,7 +115,7 @@
       @updated="onUpdated"
     />
 
-    <ModalDialog :open="deleteOpen" title="删除单集" dialog-class="small" @close="closeDelete">
+    <GkDialog :open="deleteOpen" title="删除单集" size="small" @close="closeDelete">
       <p class="delete-summary">确定删除该单集吗？请选择处理方式：</p>
       <label class="delete-option" :class="{ active: deleteMode === 'library' }">
         <input v-model="deleteMode" type="radio" value="library" />
@@ -141,7 +148,7 @@
           {{ deleting ? '正在删除…' : '删除' }}
         </GkButton>
       </template>
-    </ModalDialog>
+    </GkDialog>
   </section>
 </template>
 
@@ -150,8 +157,9 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import GkButton from '../components/geek-ui/GkButton.vue'
+import GkTag from '../components/geek-ui/GkTag.vue'
 import GkDropdownMenu, { type GkDropdownItem } from '../components/geek-ui/GkDropdownMenu.vue'
-import ModalDialog from '../components/ModalDialog.vue'
+import GkDialog from '../components/geek-ui/GkDialog.vue'
 import MovieFormDialog from '../components/MovieFormDialog.vue'
 import PlayerDialog from '../components/PlayerDialog.vue'
 import ScrapeDialog from '../components/ScrapeDialog.vue'

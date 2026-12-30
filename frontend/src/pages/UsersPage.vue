@@ -33,23 +33,29 @@
                 <span class="user-avatar">{{ initialOf(user) }}</span>
                 <div class="cell-title">
                   <b>{{ user.display_name || user.username }}</b>
-                  <small>@{{ user.username }}{{ user.id === auth.user?.id ? ' · 当前账号' : '' }}</small>
+                  <small
+                    >@{{ user.username }}{{ user.id === auth.user?.id ? ' · 当前账号' : '' }}</small
+                  >
                 </div>
               </div>
             </td>
             <td>
-              <span class="badge" :class="user.role === 'admin' ? 'accent' : 'blue'">
+              <GkTag :variant="user.role === 'admin' ? 'accent' : 'blue'">
                 {{ user.role === 'admin' ? '管理员' : '普通用户' }}
-              </span>
+              </GkTag>
             </td>
             <td>
               <div v-if="user.role === 'admin'" class="perm-chips">
-                <span class="badge success">全部媒体库</span>
+                <GkTag variant="success">全部媒体库</GkTag>
               </div>
               <div v-else-if="user.library_ids.length" class="perm-chips">
-                <span v-for="libraryId in user.library_ids" :key="libraryId" class="perm-chip">
+                <GkTag
+                  v-for="libraryId in user.library_ids"
+                  :key="libraryId"
+                  class="permission-tag"
+                >
                   {{ libraryName(libraryId) }}
-                </span>
+                </GkTag>
               </div>
               <span v-else class="muted">未授权任何媒体库</span>
             </td>
@@ -81,7 +87,11 @@
       </table>
     </div>
 
-    <ModalDialog :open="modalOpen" :title="editing ? '编辑用户' : '添加用户'" @close="modalOpen = false">
+    <GkDialog
+      :open="modalOpen"
+      :title="editing ? '编辑用户' : '添加用户'"
+      @close="modalOpen = false"
+    >
       <form class="user-form" @submit.prevent="save">
         <div class="form-grid">
           <label class="field">
@@ -110,16 +120,18 @@
           </label>
           <label class="field">
             <span>角色 *</span>
-            <select v-model="form.role" class="select">
-              <option value="user">普通用户</option>
-              <option value="admin">管理员</option>
-            </select>
+            <gk-select v-model="form.role">
+              <gk-select-option value="user">普通用户</gk-select-option>
+              <gk-select-option value="admin">管理员</gk-select-option>
+            </gk-select>
           </label>
         </div>
 
         <div class="form-section">
           <h3>媒体库权限</h3>
-          <p v-if="form.role === 'admin'" class="dialog-note">管理员默认拥有全部媒体库的访问权限，无需单独分配。</p>
+          <p v-if="form.role === 'admin'" class="dialog-note">
+            管理员默认拥有全部媒体库的访问权限，无需单独分配。
+          </p>
           <div v-else class="lib-perms">
             <label v-for="library in libraries" :key="library.id" class="perm-option">
               <input
@@ -137,12 +149,14 @@
         <p v-if="formError" class="dialog-note error">{{ formError }}</p>
       </form>
       <template #footer>
-        <GkButton type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</GkButton>
+        <GkButton type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false"
+          >取消</GkButton
+        >
         <GkButton type="button" class="replica-btn primary" :disabled="saving" @click="save">
           {{ saving ? '保存中…' : '保存' }}
         </GkButton>
       </template>
-    </ModalDialog>
+    </GkDialog>
   </section>
 </template>
 
@@ -150,7 +164,8 @@
 import { onMounted, reactive, ref } from 'vue'
 import Icon from '../components/Icon.vue'
 import GkButton from '../components/geek-ui/GkButton.vue'
-import ModalDialog from '../components/ModalDialog.vue'
+import GkTag from '../components/geek-ui/GkTag.vue'
+import GkDialog from '../components/geek-ui/GkDialog.vue'
 import { librariesApi, usersApi } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
@@ -313,12 +328,9 @@ onMounted(load)
   gap: 5px;
 }
 
-.perm-chip {
-  padding: 2px 8px;
+.perm-chips :deep(.permission-tag) {
   border-radius: 999px;
-  background: var(--chip);
   color: var(--text);
-  font-size: var(--text-xs);
 }
 
 .table-empty {

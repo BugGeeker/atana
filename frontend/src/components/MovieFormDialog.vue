@@ -1,5 +1,5 @@
 <template>
-  <ModalDialog :open="open" title="编辑影片" dialog-class="wide" @close="emit('close')">
+  <GkDialog :open="open" title="编辑影片" size="large" @close="emit('close')">
     <form class="movie-form" @submit.prevent="submit">
       <section class="form-section">
         <h3>基本信息</h3>
@@ -18,11 +18,11 @@
           </label>
           <label class="field">
             <span>所属媒体库 *</span>
-            <gk-select v-model.number="form.library_id" class="select" required>
-              <option :value="0" disabled>请选择媒体库</option>
-              <option v-for="library in libraries" :key="library.id" :value="library.id">
+            <gk-select v-model.number="form.library_id" required>
+              <gk-select-option :value="0" disabled>请选择媒体库</gk-select-option>
+              <gk-select-option v-for="library in libraries" :key="library.id" :value="library.id">
                 {{ library.name }}
-              </option>
+              </gk-select-option>
             </gk-select>
           </label>
           <label class="field">
@@ -118,13 +118,13 @@
             <gk-input v-model="actor.name_cn" class="input" placeholder="中文名" />
             <gk-input v-model="actor.name_original" class="input" placeholder="原名" />
             <gk-input v-model="actor.character" class="input" placeholder="饰演角色" />
-            <gk-select v-model="actor.job" class="select">
-              <option value="演员">演员</option>
-              <option value="导演">导演</option>
-              <option value="编剧">编剧</option>
-              <option value="制片人">制片人</option>
-              <option value="摄影">摄影</option>
-              <option value="剪辑">剪辑</option>
+            <gk-select v-model="actor.job">
+              <gk-select-option value="演员">演员</gk-select-option>
+              <gk-select-option value="导演">导演</gk-select-option>
+              <gk-select-option value="编剧">编剧</gk-select-option>
+              <gk-select-option value="制片人">制片人</gk-select-option>
+              <gk-select-option value="摄影">摄影</gk-select-option>
+              <gk-select-option value="剪辑">剪辑</gk-select-option>
             </gk-select>
             <button
               type="button"
@@ -152,12 +152,12 @@
         {{ saving ? '保存中…' : '保存影片' }}
       </button>
     </template>
-  </ModalDialog>
+  </GkDialog>
 </template>
 
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
-import ModalDialog from './ModalDialog.vue'
+import GkDialog from './geek-ui/GkDialog.vue'
 import Icon from './Icon.vue'
 import { moviesApi } from '../services/api'
 import type { Category, Library, Movie, MovieActorInput, MovieInput } from '../types'
@@ -384,8 +384,15 @@ async function submit() {
   gap: 8px;
   align-items: center;
 
-  .input,
-  .select {
+  .input {
+    min-height: 34px;
+    padding: 0 10px;
+  }
+
+  .gk-select {
+    min-height: 34px;
+  }
+  .gk-select :deep(.gk-select-trigger) {
     min-height: 34px;
     padding: 0 10px;
   }

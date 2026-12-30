@@ -11,7 +11,9 @@
         />
       </div>
       <gk-button type="button" class="replica-btn small" @click="load">搜索</gk-button>
-      <span class="count">共 <b>{{ actors.length }}</b> 位演职人员</span>
+      <span class="count"
+        >共 <b>{{ actors.length }}</b> 位演职人员</span
+      >
     </div>
 
     <div v-if="loading" class="loading-state">
@@ -28,7 +30,12 @@
       <div v-if="actors.length" class="actor-grid">
         <article v-for="actor in actors" :key="actor.id" class="actor-card">
           <div class="avatar">
-            <img v-if="actor.avatar" :src="mediaUrl(actor.avatar)" alt="" referrerpolicy="no-referrer" />
+            <img
+              v-if="actor.avatar"
+              :src="mediaUrl(actor.avatar)"
+              alt=""
+              referrerpolicy="no-referrer"
+            />
             <template v-else>{{ avatarInitial(actor.name_cn || actor.name_original) }}</template>
           </div>
           <div class="actor-info">
@@ -41,15 +48,26 @@
             <gk-badge class="badge blue">{{ actor.movie_count }} 部影片</gk-badge>
           </div>
           <div v-if="actor.characters.length" class="characters">
-            <gk-badge v-for="role in actor.characters.slice(0, 3)" :key="role" class="char-chip" :title="role">
+            <gk-tag
+              v-for="role in actor.characters.slice(0, 3)"
+              :key="role"
+              class="char-chip"
+              :title="role"
+            >
               饰 {{ role }}
-            </gk-badge>
+            </gk-tag>
             <span v-if="actor.characters.length > 3" class="char-more">
               +{{ actor.characters.length - 3 }}
             </span>
           </div>
           <div v-if="auth.isAdmin" class="card-actions">
-            <gk-button type="button" class="icon-btn" title="编辑演员" aria-label="编辑演员" @click="openEdit(actor)">
+            <gk-button
+              type="button"
+              class="icon-btn"
+              title="编辑演员"
+              aria-label="编辑演员"
+              @click="openEdit(actor)"
+            >
               <Icon name="edit" :size="14" />
             </gk-button>
             <gk-button
@@ -71,7 +89,12 @@
       </div>
     </template>
 
-    <ModalDialog :open="modalOpen" :title="editing ? '编辑演员' : '添加演员'" dialog-class="small" @close="modalOpen = false">
+    <GkDialog
+      :open="modalOpen"
+      :title="editing ? '编辑演员' : '添加演员'"
+      size="small"
+      @close="modalOpen = false"
+    >
       <form class="actor-form" @submit.prevent="save">
         <label class="field">
           <span>头像地址</span>
@@ -89,19 +112,21 @@
         <p v-if="formError" class="dialog-note error">{{ formError }}</p>
       </form>
       <template #footer>
-        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false">取消</gk-button>
+        <gk-button type="button" class="replica-btn" :disabled="saving" @click="modalOpen = false"
+          >取消</gk-button
+        >
         <gk-button type="button" class="replica-btn primary" :disabled="saving" @click="save">
           {{ saving ? '保存中…' : '保存' }}
         </gk-button>
       </template>
-    </ModalDialog>
+    </GkDialog>
   </section>
 </template>
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import Icon from '../components/Icon.vue'
-import ModalDialog from '../components/ModalDialog.vue'
+import GkDialog from '../components/geek-ui/GkDialog.vue'
 import { actorsApi } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
@@ -294,15 +319,17 @@ onMounted(load)
   gap: 5px;
 }
 
-.char-chip,
+.char-chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .char-more {
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--chip);
   color: var(--muted);
   font-size: var(--text-2xs);
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

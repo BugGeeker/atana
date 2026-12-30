@@ -31,7 +31,20 @@
         <span v-if="item.count !== undefined" class="count">{{ item.count }}</span>
       </RouterLink>
 
-      <div class="nav-heading">媒体库</div>
+      <div class="nav-heading-row">
+        <div class="nav-heading">媒体库</div>
+        <GkButton
+          v-if="auth.isAdmin"
+          type="button"
+          shape="circle"
+          class="library-add"
+          aria-label="添加媒体库"
+          title="添加媒体库"
+          @click="libraryDialogOpen = true"
+        >
+          <Icon name="plus" :size="15" />
+        </GkButton>
+      </div>
       <RouterLink
         v-for="library in libraries"
         :key="library.id"
@@ -60,6 +73,12 @@
         <span class="label">{{ item.label }}</span>
       </RouterLink>
     </nav>
+
+    <LibraryDialog
+      :open="libraryDialogOpen"
+      @close="libraryDialogOpen = false"
+      @saved="refreshLibraries"
+    />
 
     <div class="side-foot">
       <div class="foot-title">系统状态</div>
@@ -91,7 +110,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import GkButton from './geek-ui/GkButton.vue'
 import Icon from './Icon.vue'
+import LibraryDialog from './LibraryDialog.vue'
 import { librariesApi, moviesApi, systemApi } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
@@ -103,6 +124,7 @@ const route = useRoute()
 const health = ref<Health | null>(null)
 const libraries = ref<Library[]>([])
 const favoriteCount = ref<number | null>(null)
+const libraryDialogOpen = ref(false)
 
 // 详情页等子路由也保持对应主菜单高亮。
 function isActive(target: string) {
@@ -128,6 +150,15 @@ const adminItems = computed(() =>
       ]
     : [],
 )
+
+async function refreshLibraries() {
+  try {
+    const result = await librariesApi.list()
+    libraries.value = result.items
+  } catch {
+    // 创建成功后的导航列表刷新失败不影响已完成操作。
+  }
+}
 
 onMounted(async () => {
   const [healthResult, libraryResult, favoritesResult] = await Promise.allSettled([
@@ -168,11 +199,30 @@ onMounted(async () => {
   scrollbar-width: thin;
 }
 
+.nav-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20px 8px 4px 12px;
+}
+
 .nav-heading {
-  margin: 20px 12px 4px;
   color: var(--muted);
   font-size: var(--text-xs);
   font-weight: 500;
+}
+
+.library-add {
+  width: 28px;
+  min-height: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  padding: 0;
+  color: var(--muted);
+
+  &:hover {
+    color: var(--accent);
+  }
 }
 
 .nav-divider {

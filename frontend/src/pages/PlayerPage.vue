@@ -1,12 +1,33 @@
 <template>
   <main class="watch-page" @mousemove="revealControls">
-    <video v-if="movie && !error" ref="video" class="watch-video" :key="`${movie?.id}-${mode}-${transcodeOffset}-${strmProxyEnabled}`"
-      :src="streamUrl" preload="metadata" playsinline autoplay @loadedmetadata="onMetadata" @timeupdate="updateProgress"
-      @durationchange="updateProgress" @play="onPlay" @pause="onPause" @ended="onEnded" @volumechange="syncVolume"
-      @error="error = '浏览器无法解码该视频流，可尝试转码播放'" @click="togglePlayback">
-      <track v-for="(sub, index) in subtitles" :key="sub.key" kind="subtitles"
-        :label="`${sub.title} (${sub.language || 'und'})`" :srclang="sub.language || 'und'" :src="sub.url"
-        :default="index === 0" />
+    <video
+      v-if="movie && !error"
+      ref="video"
+      class="watch-video"
+      :key="`${movie?.id}-${mode}-${transcodeOffset}-${strmProxyEnabled}`"
+      :src="streamUrl"
+      preload="metadata"
+      playsinline
+      autoplay
+      @loadedmetadata="onMetadata"
+      @timeupdate="updateProgress"
+      @durationchange="updateProgress"
+      @play="onPlay"
+      @pause="onPause"
+      @ended="onEnded"
+      @volumechange="syncVolume"
+      @error="error = '浏览器无法解码该视频流，可尝试转码播放'"
+      @click="togglePlayback"
+    >
+      <track
+        v-for="(sub, index) in subtitles"
+        :key="sub.key"
+        kind="subtitles"
+        :label="`${sub.title} (${sub.language || 'und'})`"
+        :srclang="sub.language || 'und'"
+        :src="sub.url"
+        :default="index === 0"
+      />
     </video>
 
     <div v-if="loading || error || !movie" class="watch-message">
@@ -25,7 +46,13 @@
           <Icon name="arrowLeft" :size="20" />
         </GkButton>
         <div class="watch-brand">
-          <img v-if="logoUrl" class="watch-logo" :src="logoUrl" alt="" referrerpolicy="no-referrer" />
+          <img
+            v-if="logoUrl"
+            class="watch-logo"
+            :src="logoUrl"
+            alt=""
+            referrerpolicy="no-referrer"
+          />
           <div class="watch-heading">
             <strong>{{ movie?.title || '影片播放' }}</strong>
             <small v-if="movie?.original_title">{{ movie.original_title }}</small>
@@ -37,11 +64,15 @@
       </header>
 
       <aside v-if="infoOpen" class="info-panel">
-        <div class="panel-heading"><strong>视频信息</strong><GkButton class="watch-icon" aria-label="关闭视频信息"
-            @click="infoOpen = false">
+        <div class="panel-heading">
+          <strong>视频信息</strong
+          ><GkButton class="watch-icon" aria-label="关闭视频信息" @click="infoOpen = false">
             <Icon name="x" :size="18" />
-          </GkButton></div>
-        <div class="info-playback-type">播放类型：{{ playbackInfo?.playback_type || fallbackPlaybackType }}</div>
+          </GkButton>
+        </div>
+        <div class="info-playback-type">
+          播放类型：{{ playbackInfo?.playback_type || fallbackPlaybackType }}
+        </div>
         <section class="info-section">
           <h3>播放信息</h3>
           <p>缓冲时长：{{ formatTime(bufferedDuration) }}</p>
@@ -54,9 +85,7 @@
           <p>文件大小：{{ formatFileSize(playbackInfo?.file_size || movie?.file_size || 0) }}</p>
           <div class="stream-columns">
             <div>
-              <h4>
-                <Icon name="movie" :size="15" /> 视频
-              </h4>
+              <h4><Icon name="movie" :size="15" /> 视频</h4>
               <p>编码：{{ playbackInfo?.video_codec || '—' }}</p>
               <p>动态范围：{{ playbackInfo?.video_range || movie?.video_range || '—' }}</p>
               <p>分辨率：{{ resolutionText }}</p>
@@ -66,13 +95,13 @@
               <p>像素格式：{{ playbackInfo?.pixel_format || '—' }}</p>
             </div>
             <div>
-              <h4>
-                <Icon name="music" :size="15" /> 音频
-              </h4>
+              <h4><Icon name="music" :size="15" /> 音频</h4>
               <p>编码：{{ playbackInfo?.audio_codec || '—' }}</p>
               <p>声道：{{ playbackInfo?.audio_channels || '—' }}</p>
               <p>码率：{{ formatBitRate(playbackInfo?.audio_bitrate) }}</p>
-              <p>采样率：{{ playbackInfo?.sample_rate ? `${playbackInfo.sample_rate} Hz` : '—' }}</p>
+              <p>
+                采样率：{{ playbackInfo?.sample_rate ? `${playbackInfo.sample_rate} Hz` : '—' }}
+              </p>
             </div>
           </div>
           <p v-if="infoLoading" class="info-loading">正在读取媒体流信息…</p>
@@ -81,26 +110,46 @@
 
       <aside v-if="settingsOpen" class="settings-panel">
         <strong>播放设置</strong>
-        <label>播放模式
-          <select :value="mode"
-            @change="changeMode(($event.target as HTMLSelectElement).value as 'direct' | 'transcode')">
-            <option value="direct">原视频播放</option>
-            <option value="transcode">转码播放</option>
-          </select>
+        <label
+          >播放模式
+          <gk-select
+            class="player-select"
+            :model-value="mode"
+            @change="changeMode($event as 'direct' | 'transcode')"
+          >
+            <gk-select-option value="direct">原视频播放</gk-select-option>
+            <gk-select-option value="transcode">转码播放</gk-select-option>
+          </gk-select>
         </label>
-        <label>播放速度
-          <select v-model.number="speed" @change="setSpeed">
-            <option v-for="rate in rates" :key="rate" :value="rate">{{ rate }}×</option>
-          </select>
+        <label
+          >播放速度
+          <gk-select class="player-select" v-model.number="speed" @change="setSpeed">
+            <gk-select-option v-for="rate in rates" :key="rate" :value="rate">
+              {{ rate }}×
+            </gk-select-option>
+          </gk-select>
         </label>
       </aside>
 
       <footer class="watch-controls">
-        <input class="seek-bar" type="range" min="0" :max="duration || 0" step="0.1" :value="currentTime"
-          aria-label="播放进度" @input="previewSeek" @change="seek" />
+        <input
+          class="seek-bar"
+          type="range"
+          min="0"
+          :max="duration || 0"
+          step="0.1"
+          :value="currentTime"
+          aria-label="播放进度"
+          @input="previewSeek"
+          @change="seek"
+        />
         <div class="control-row">
           <div class="control-group">
-            <GkButton class="watch-icon" :aria-label="playing ? '暂停' : '播放'" @click="togglePlayback">
+            <GkButton
+              class="watch-icon"
+              :aria-label="playing ? '暂停' : '播放'"
+              @click="togglePlayback"
+            >
               <Icon :name="playing ? 'playerPauseFilled' : 'playerPlayFilled'" filled :size="19" />
             </GkButton>
             <GkButton class="watch-icon skip" aria-label="快退 10 秒" @click="skip(-10)">
@@ -109,23 +158,41 @@
             <GkButton class="watch-icon skip" aria-label="快进 10 秒" @click="skip(10)">
               <Icon name="rewindForward10" :size="19" />
             </GkButton>
-            <span class="time-readout">{{ formatTime(currentTime) }} / {{ formatTime(duration) }}</span>
+            <span class="time-readout"
+              >{{ formatTime(currentTime) }} / {{ formatTime(duration) }}</span
+            >
           </div>
           <div class="control-group right-controls">
-            <GkButton v-if="isStrmMovie && strmTarget && mode === 'direct'" class="watch-icon" :aria-label="strmProxyEnabled ? '切换为 STRM 直连播放' : '切换为代理播放'" @click="toggleStrmProxy">
+            <GkButton
+              v-if="isStrmMovie && strmTarget && mode === 'direct'"
+              class="watch-icon"
+              :aria-label="strmProxyEnabled ? '切换为 STRM 直连播放' : '切换为代理播放'"
+              @click="toggleStrmProxy"
+            >
               <Icon :name="strmProxyEnabled ? 'cloudDataConnection' : 'cloud'" :size="19" />
             </GkButton>
             <GkButton class="watch-text" @click="cycleSpeed">{{ speed }}×</GkButton>
             <GkDropdownMenu :items="subtitleItems" placement="right" @select="selectSubtitle">
               <template #trigger>
-                <GkButton class="watch-icon track-select" :aria-label="selectedSubtitle === '-1' ? '开启字幕' : '关闭字幕'" aria-haspopup="menu">
-                  <Icon :name="selectedSubtitle === '-1' ? 'subtitlesOff' : 'subtitles'" :size="19" />
+                <GkButton
+                  class="watch-icon track-select"
+                  :aria-label="selectedSubtitle === '-1' ? '开启字幕' : '关闭字幕'"
+                  aria-haspopup="menu"
+                >
+                  <Icon
+                    :name="selectedSubtitle === '-1' ? 'subtitlesOff' : 'subtitles'"
+                    :size="19"
+                  />
                 </GkButton>
               </template>
             </GkDropdownMenu>
             <GkDropdownMenu :items="audioItems" placement="right" @select="selectAudio">
               <template #trigger>
-                <GkButton class="watch-icon track-select" aria-label="音轨选择" aria-haspopup="menu">
+                <GkButton
+                  class="watch-icon track-select"
+                  aria-label="音轨选择"
+                  aria-haspopup="menu"
+                >
                   <Icon name="music" :size="19" />
                 </GkButton>
               </template>
@@ -138,14 +205,26 @@
                 <Icon :name="muted || volume === 0 ? 'volumeOff' : 'volume'" :size="19" />
               </GkButton>
               <div class="volume-popover">
-                <input v-model.number="volume" class="vertical-volume" type="range" min="0" max="1" step="0.05"
-                  aria-label="音量" @input="setVolume" />
+                <input
+                  v-model.number="volume"
+                  class="vertical-volume"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  aria-label="音量"
+                  @input="setVolume"
+                />
               </div>
             </div>
             <GkButton class="watch-icon" aria-label="画中画" @click="togglePip">
               <Icon name="pictureInPicture" :size="19" />
             </GkButton>
-            <GkButton class="watch-icon" :aria-label="fullscreen ? '退出全屏' : '全屏'" @click="toggleFullscreen">
+            <GkButton
+              class="watch-icon"
+              :aria-label="fullscreen ? '退出全屏' : '全屏'"
+              @click="toggleFullscreen"
+            >
               <Icon :name="fullscreen ? 'arrowsMinimize' : 'arrowsMaximize'" :size="19" />
             </GkButton>
           </div>
@@ -253,18 +332,21 @@ const bufferedDuration = computed(() => {
   for (let index = 0; index < element.buffered.length; index++) {
     const start = element.buffered.start(index)
     const end = element.buffered.end(index)
-    if (element.currentTime >= start && element.currentTime <= end) return Math.max(0, end - element.currentTime)
+    if (element.currentTime >= start && element.currentTime <= end)
+      return Math.max(0, end - element.currentTime)
   }
   return 0
 })
 const streamUrl = computed(() => {
   if (!movie.value) return ''
-  const start = mode.value === 'transcode' && transcodeOffset.value > 0
-    ? `&start=${Math.floor(transcodeOffset.value)}`
-    : ''
-  const audio = mode.value === 'transcode' && selectedAudioIndex.value !== null
-    ? `&audio=${selectedAudioIndex.value}`
-    : ''
+  const start =
+    mode.value === 'transcode' && transcodeOffset.value > 0
+      ? `&start=${Math.floor(transcodeOffset.value)}`
+      : ''
+  const audio =
+    mode.value === 'transcode' && selectedAudioIndex.value !== null
+      ? `&audio=${selectedAudioIndex.value}`
+      : ''
   if (mode.value === 'direct' && isStrmMovie.value && strmTarget.value && !strmProxyEnabled.value) {
     return strmTarget.value
   }
@@ -299,7 +381,9 @@ async function load() {
     selectedAudioIndex.value = progress?.audio_stream_index ?? null
     if (selectedAudioIndex.value !== null) mode.value = 'transcode'
     if (progress?.subtitle_track) {
-      const subtitleIndex = subtitles.value.findIndex((item) => item.key === progress.subtitle_track)
+      const subtitleIndex = subtitles.value.findIndex(
+        (item) => item.key === progress.subtitle_track,
+      )
       selectedSubtitle.value = subtitleIndex >= 0 ? String(subtitleIndex) : '-1'
     } else {
       selectedSubtitle.value = '-1'
@@ -325,9 +409,10 @@ function saveProgress(status: 'playing' | 'paused' | 'completed', position = cur
     position: Math.max(0, position),
     duration: Number.isFinite(duration.value) ? Math.max(0, duration.value) : 0,
     status,
-    subtitle_track: selectedSubtitle.value === '-1'
-      ? ''
-      : subtitles.value[Number(selectedSubtitle.value)]?.key ?? '',
+    subtitle_track:
+      selectedSubtitle.value === '-1'
+        ? ''
+        : (subtitles.value[Number(selectedSubtitle.value)]?.key ?? ''),
     audio_stream_index: selectedAudioIndex.value,
   }
   progressSaveQueue = progressSaveQueue
@@ -374,7 +459,9 @@ function togglePlayback() {
   if (!element) return
   if (element.paused) {
     enableSound()
-    void element.play().catch(() => { error.value = '视频无法开始播放' })
+    void element.play().catch(() => {
+      error.value = '视频无法开始播放'
+    })
   } else if (element.muted) {
     enableSound()
   } else element.pause()
@@ -385,7 +472,10 @@ function skip(delta: number) {
 }
 
 function previewSeek(event: Event) {
-  currentTime.value = Math.max(0, Math.min(duration.value || Infinity, Number((event.target as HTMLInputElement).value)))
+  currentTime.value = Math.max(
+    0,
+    Math.min(duration.value || Infinity, Number((event.target as HTMLInputElement).value)),
+  )
 }
 
 function seek(event: Event) {
@@ -411,9 +501,12 @@ function updateProgress() {
   // 转码输出是非 seekable 的 fragmented MP4，浏览器可能把当前收到的片段长度
   // 当作总时长；优先使用影片库中由源媒体探测得到的完整时长。
   const sourceDuration = movie.value?.duration ?? 0
-  duration.value = mode.value === 'transcode' && sourceDuration > 0
-    ? sourceDuration
-    : Number.isFinite(video.value.duration) ? video.value.duration : 0
+  duration.value =
+    mode.value === 'transcode' && sourceDuration > 0
+      ? sourceDuration
+      : Number.isFinite(video.value.duration)
+        ? video.value.duration
+        : 0
   if (
     playing.value &&
     (Date.now() - lastProgressSavedAt >= 5000 ||
@@ -429,7 +522,9 @@ function formatTime(value: number) {
   const hours = Math.floor(total / 3600)
   const minutes = Math.floor((total % 3600) / 60)
   const seconds = total % 60
-  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}` : `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+  return hours
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+    : `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
 function formatBitRate(value?: number) {
@@ -442,7 +537,10 @@ function formatFileSize(value: number) {
   const units = ['KB', 'MB', 'GB', 'TB']
   let size = value / 1024
   let unit = 0
-  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit++ }
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024
+    unit++
+  }
   return `${size.toFixed(2)} ${units[unit]}`
 }
 
@@ -462,7 +560,8 @@ async function toggleInfo() {
 function syncTracks() {
   const tracks = video.value?.textTracks
   if (!tracks) return
-  for (let index = 0; index < tracks.length; index++) tracks[index].mode = index === Number(selectedSubtitle.value) ? 'showing' : 'disabled'
+  for (let index = 0; index < tracks.length; index++)
+    tracks[index].mode = index === Number(selectedSubtitle.value) ? 'showing' : 'disabled'
   updateProgress()
 }
 
@@ -472,7 +571,9 @@ async function onMetadata() {
   if (mode.value === 'transcode' && !movie.value?.duration) {
     try {
       movie.value = await moviesApi.get(Number(route.params.id))
-    } catch { /* duration refresh is optional; playback can continue */ }
+    } catch {
+      /* duration refresh is optional; playback can continue */
+    }
   }
   updateProgress()
   if (!progressRestored.value) {
@@ -497,7 +598,11 @@ async function onMetadata() {
     // 若浏览器因自动播放策略拦截带声音播放，静音后再启动视频。
     element.muted = true
     muted.value = true
-    try { await element.play() } catch { /* 媒体源自身不可播放时由 error 事件反馈 */ }
+    try {
+      await element.play()
+    } catch {
+      /* 媒体源自身不可播放时由 error 事件反馈 */
+    }
   }
 }
 
@@ -515,9 +620,11 @@ function selectAudio(item: GkDropdownItem) {
     mode.value = 'direct'
     transcodeOffset.value = 0
   } else {
-    const next = raw === 'default'
-      ? (audioTracks.value.find((track) => track.is_default) ?? audioTracks.value[0])?.index ?? null
-      : Number(raw)
+    const next =
+      raw === 'default'
+        ? ((audioTracks.value.find((track) => track.is_default) ?? audioTracks.value[0])?.index ??
+          null)
+        : Number(raw)
     selectedAudioIndex.value = next
     mode.value = 'transcode'
     transcodeOffset.value = position
@@ -525,7 +632,9 @@ function selectAudio(item: GkDropdownItem) {
   saveProgress(playing.value ? 'playing' : 'paused', position)
 }
 
-function setSpeed() { if (video.value) video.value.playbackRate = speed.value }
+function setSpeed() {
+  if (video.value) video.value.playbackRate = speed.value
+}
 function cycleSpeed() {
   const index = rates.indexOf(speed.value)
   speed.value = rates[(index + 1) % rates.length]
@@ -546,18 +655,24 @@ function toggleMute() {
   if (!video.value) return
   if (video.value.muted || video.value.volume === 0) {
     video.value.muted = false
-    if (video.value.volume === 0) { volume.value = 0.7; video.value.volume = 0.7 }
+    if (video.value.volume === 0) {
+      volume.value = 0.7
+      video.value.volume = 0.7
+    }
   } else video.value.muted = true
   muted.value = video.value.muted
 }
 
 async function togglePip() {
-  const element = video.value as (HTMLVideoElement & { requestPictureInPicture?: () => Promise<PictureInPictureWindow> }) | null
+  const element = video.value as
+    (HTMLVideoElement & { requestPictureInPicture?: () => Promise<PictureInPictureWindow> }) | null
   if (!element?.requestPictureInPicture) return
   try {
     if (document.pictureInPictureElement) await document.exitPictureInPicture()
     else await element.requestPictureInPicture()
-  } catch { /* 浏览器或视频格式不支持时不打断播放 */ }
+  } catch {
+    /* 浏览器或视频格式不支持时不打断播放 */
+  }
 }
 
 function syncFullscreen() {
@@ -569,7 +684,9 @@ async function toggleFullscreen() {
     if (document.fullscreenElement) await document.exitFullscreen()
     else await document.querySelector('.watch-page')?.requestFullscreen()
     syncFullscreen()
-  } catch { /* 全屏权限不可用时保留页面内播放 */ }
+  } catch {
+    /* 全屏权限不可用时保留页面内播放 */
+  }
 }
 
 async function toggleStrmProxy() {
@@ -594,21 +711,40 @@ async function changeMode(next: 'direct' | 'transcode') {
   }
 }
 
-function retry() { void load() }
+function retry() {
+  void load()
+}
 function revealControls() {
   controlsVisible.value = true
   if (controlsTimer) clearTimeout(controlsTimer)
-  if (playing.value && !infoOpen.value && !settingsOpen.value) controlsTimer = setTimeout(() => { controlsVisible.value = false }, 2600)
+  if (playing.value && !infoOpen.value && !settingsOpen.value)
+    controlsTimer = setTimeout(() => {
+      controlsVisible.value = false
+    }, 2600)
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') { if (infoOpen.value || settingsOpen.value) { infoOpen.value = false; settingsOpen.value = false } else goBack() }
-  else if (event.code === 'Space' && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)) { event.preventDefault(); togglePlayback() }
-  else if (event.key === 'ArrowLeft') skip(-10)
+  if (event.key === 'Escape') {
+    if (infoOpen.value || settingsOpen.value) {
+      infoOpen.value = false
+      settingsOpen.value = false
+    } else goBack()
+  } else if (
+    event.code === 'Space' &&
+    !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)
+  ) {
+    event.preventDefault()
+    togglePlayback()
+  } else if (event.key === 'ArrowLeft') skip(-10)
   else if (event.key === 'ArrowRight') skip(10)
 }
 
-watch(() => route.params.id, () => { void load() })
+watch(
+  () => route.params.id,
+  () => {
+    void load()
+  },
+)
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('beforeunload', onBeforeUnload)
@@ -655,7 +791,7 @@ function onBeforeUnload() {
   pointer-events: none;
   opacity: 0;
   background: linear-gradient(#0009, transparent 18%, transparent 72%, #000c);
-  transition: opacity .18s ease;
+  transition: opacity 0.18s ease;
 }
 
 .watch-shade.visible,
@@ -811,20 +947,19 @@ function onBeforeUnload() {
   min-width: 42px;
   font-size: 13px;
 }
-.settings-panel select {
+.settings-panel .player-select {
   width: 180px;
-  height: 34px;
+  flex: 0 0 auto;
+}
+.settings-panel .player-select :deep(.gk-select-trigger) {
+  min-height: 34px;
   padding: 0 8px;
   border: 0;
   border-radius: 4px;
-  background: transparent;
+  background: #2a2a2a;
   color: #f5f5f5;
   font: inherit;
   font-size: 12px;
-}
-
-.settings-panel option {
-  color: #111;
 }
 
 .volume-control {
@@ -850,7 +985,9 @@ function onBeforeUnload() {
   opacity: 0;
   pointer-events: none;
   transform: translate(-50%, 5px);
-  transition: opacity .14s ease, transform .14s ease;
+  transition:
+    opacity 0.14s ease,
+    transform 0.14s ease;
 }
 
 .volume-control:hover .volume-popover {
@@ -933,7 +1070,7 @@ function onBeforeUnload() {
   margin-top: 5px;
 }
 
-.stream-columns>div {
+.stream-columns > div {
   min-width: 0;
 }
 
@@ -964,10 +1101,6 @@ function onBeforeUnload() {
   gap: 12px;
   color: #ccc;
   font-size: 13px;
-}
-
-.settings-panel select {
-  background: #2a2a2a;
 }
 
 .watch-message {
@@ -1047,6 +1180,5 @@ function onBeforeUnload() {
   .volume-control input {
     width: 48px;
   }
-
 }
 </style>

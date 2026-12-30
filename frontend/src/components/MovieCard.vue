@@ -19,13 +19,13 @@
         @error="loaded = true"
       />
 
-      <span v-if="movie.code" class="code" :title="`番号：${movie.code}`">
+      <GkTag v-if="movie.code" class="code" :title="`番号：${movie.code}`">
         {{ movie.code }}
-      </span>
+      </GkTag>
 
-      <span v-if="episodeTag" class="code ep" :title="`剧集：${episodeTag}`">
+      <GkTag v-if="episodeTag" class="code ep" :title="`剧集：${episodeTag}`">
         {{ episodeTag }}
-      </span>
+      </GkTag>
 
       <div class="tools">
         <button
@@ -67,7 +67,9 @@
             <span>{{ movie.country }}</span>
           </template>
         </span>
-        <span v-if="movie.certification" class="cert">{{ movie.certification }}</span>
+        <GkTag v-if="movie.certification" variant="outline" class="cert">{{
+          movie.certification
+        }}</GkTag>
       </div>
     </div>
   </article>
@@ -77,6 +79,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from './Icon.vue'
+import GkTag from './geek-ui/GkTag.vue'
 import type { Movie } from '../types'
 import { codeParts, mediaUrl } from '../utils/format'
 
