@@ -60,25 +60,37 @@
               +{{ actor.characters.length - 3 }}
             </span>
           </div>
-          <div v-if="auth.isAdmin" class="card-actions">
+          <div class="card-actions">
             <gk-button
               type="button"
               class="icon-btn"
-              title="编辑演员"
-              aria-label="编辑演员"
-              @click="openEdit(actor)"
+              :class="{ favorite: actor.favorite }"
+              :title="actor.favorite ? '取消收藏' : '收藏演员'"
+              :aria-label="actor.favorite ? '取消收藏' : '收藏演员'"
+              @click="toggleFavorite(actor)"
             >
-              <Icon name="edit" :size="14" />
+              <Icon name="heart" :size="14" :filled="actor.favorite" />
             </gk-button>
-            <gk-button
-              type="button"
-              class="icon-btn danger"
-              title="删除演员"
-              aria-label="删除演员"
-              @click="removeActor(actor)"
-            >
-              <Icon name="trash" :size="14" />
-            </gk-button>
+            <template v-if="auth.isAdmin">
+              <gk-button
+                type="button"
+                class="icon-btn"
+                title="编辑演员"
+                aria-label="编辑演员"
+                @click="openEdit(actor)"
+              >
+                <Icon name="edit" :size="14" />
+              </gk-button>
+              <gk-button
+                type="button"
+                class="icon-btn danger"
+                title="删除演员"
+                aria-label="删除演员"
+                @click="removeActor(actor)"
+              >
+                <Icon name="trash" :size="14" />
+              </gk-button>
+            </template>
           </div>
         </article>
       </div>
@@ -155,6 +167,17 @@ async function load() {
     error.value = (err as Error).message
   } finally {
     loading.value = false
+  }
+}
+
+async function toggleFavorite(actor: Actor) {
+  try {
+    const updated = await actorsApi.setFavorite(actor.id, !actor.favorite)
+    const target = actors.value.find((item) => item.id === actor.id)
+    if (target) target.favorite = updated.favorite
+    ui.pushToast(updated.favorite ? '已收藏演员' : '已取消收藏')
+  } catch (err) {
+    ui.pushToast((err as Error).message)
   }
 }
 

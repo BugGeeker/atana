@@ -19,6 +19,12 @@ const router = createRouter({
       meta: { title: '概览' },
     },
     {
+      path: '/favorites',
+      name: 'favorites',
+      component: () => import('../pages/FavoritesPage.vue'),
+      meta: { title: '收藏' },
+    },
+    {
       path: '/movies',
       name: 'movies',
       component: () => import('../pages/MoviesPage.vue'),

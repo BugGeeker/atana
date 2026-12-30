@@ -50,7 +50,11 @@
         :key="library.id"
         class="nav-item library-item"
         :class="{ on: route.query.library_id === String(library.id) }"
-        :to="library.media_type === 'tv' ? { path: '/series', query: { library_id: library.id } } : { path: '/movies', query: { library_id: library.id } }"
+        :to="
+          library.media_type === 'tv'
+            ? { path: '/series', query: { library_id: library.id } }
+            : { path: '/movies', query: { library_id: library.id } }
+        "
         @click="ui.sidebarOpen = false"
       >
         <span class="mark" aria-hidden="true">
@@ -113,7 +117,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import GkButton from './geek-ui/GkButton.vue'
 import Icon from './Icon.vue'
 import LibraryDialog from './LibraryDialog.vue'
-import { librariesApi, moviesApi, systemApi } from '../services/api'
+import { actorsApi, librariesApi, moviesApi, seriesApi, systemApi } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
 import type { Health, Library } from '../types'
@@ -128,14 +132,14 @@ const libraryDialogOpen = ref(false)
 
 // 详情页等子路由也保持对应主菜单高亮。
 function isActive(target: string) {
-  if (target === '/movies?favorite=yes') return route.path === '/movies' && route.query.favorite === 'yes'
-  if (target === '/movies' && route.query.favorite === 'yes') return false
+  if (target === '/favorites') return route.path === '/favorites'
+  if (target === '/movies' && route.path === '/favorites') return false
   return route.path === target || route.path.startsWith(`${target}/`)
 }
 
 const primaryItems = computed(() => [
   { to: '/dashboard', label: '首页', icon: 'home' },
-  { to: '/movies?favorite=yes', label: '收藏', icon: 'heart', count: favoriteCount.value ?? '—' },
+  { to: '/favorites', label: '收藏', icon: 'heart', count: favoriteCount.value ?? '—' },
   { to: '/collections', label: '合集', icon: 'collection' },
 ])
 
@@ -161,14 +165,24 @@ async function refreshLibraries() {
 }
 
 onMounted(async () => {
-  const [healthResult, libraryResult, favoritesResult] = await Promise.allSettled([
-    systemApi.health(),
-    librariesApi.list(),
-    moviesApi.list({ favorite: 'yes', page: 1, page_size: 1 }),
-  ])
+  const [healthResult, libraryResult, moviesResult, seriesResult, actorsResult] =
+    await Promise.allSettled([
+      systemApi.health(),
+      librariesApi.list(),
+      moviesApi.list({ favorite: 'yes', page: 1, page_size: 1 }),
+      seriesApi.list({ favorite: 'yes', page: 1, page_size: 1 }),
+      actorsApi.list('', true),
+    ])
   if (healthResult.status === 'fulfilled') health.value = healthResult.value
   if (libraryResult.status === 'fulfilled') libraries.value = libraryResult.value.items
-  if (favoritesResult.status === 'fulfilled') favoriteCount.value = favoritesResult.value.total
+  if (
+    moviesResult.status === 'fulfilled' &&
+    seriesResult.status === 'fulfilled' &&
+    actorsResult.status === 'fulfilled'
+  ) {
+    favoriteCount.value =
+      moviesResult.value.total + seriesResult.value.total + actorsResult.value.total
+  }
 })
 </script>
 

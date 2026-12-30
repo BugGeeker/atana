@@ -109,6 +109,7 @@ func (s *Server) Register(h *server.Hertz) {
 
 	get("/actors", s.listActors)
 	post("/actors", s.createActor)
+	post("/actors/:id/favorite", s.setActorFavorite)
 	put("/actors/:id", s.updateActor)
 	del("/actors/:id", s.deleteActor)
 

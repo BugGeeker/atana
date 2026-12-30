@@ -19,6 +19,7 @@ type actorListItem struct {
 	NameOriginal string   `json:"name_original"`
 	MovieCount   int64    `json:"movie_count"`
 	Characters   []string `json:"characters"`
+	Favorite     bool     `json:"favorite"`
 }
 
 func (s *Server) listActors(c *app.RequestContext) {
@@ -26,6 +27,9 @@ func (s *Server) listActors(c *app.RequestContext) {
 	if keyword := strings.TrimSpace(c.Query("query")); keyword != "" {
 		like := "%" + keyword + "%"
 		query = query.Where("name_cn LIKE ? OR name_original LIKE ?", like, like)
+	}
+	if strings.EqualFold(strings.TrimSpace(c.Query("favorite")), "yes") {
+		query = query.Where("favorite = ?", true)
 	}
 	var actors []model.Actor
 	query.Order("id ASC").Find(&actors)
@@ -58,7 +62,7 @@ func (s *Server) listActors(c *app.RequestContext) {
 		}
 		items = append(items, actorListItem{
 			ID: actor.ID, Avatar: actor.Avatar, NameCN: actor.NameCN, NameOriginal: actor.NameOriginal,
-			MovieCount: countMap[actor.ID], Characters: characters,
+			MovieCount: countMap[actor.ID], Characters: characters, Favorite: actor.Favorite,
 		})
 	}
 	ok(c, utils.H{"items": items, "total": len(items)})
@@ -152,6 +156,32 @@ func (s *Server) deleteActor(c *app.RequestContext) {
 	s.db.Where("actor_id = ?", id).Delete(&model.MovieActor{})
 	s.db.Delete(&actor)
 	ok(c, utils.H{"deleted": true})
+}
+
+func (s *Server) setActorFavorite(c *app.RequestContext) {
+	id, err := paramID(c)
+	if err != nil {
+		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	var actor model.Actor
+	if err := s.db.First(&actor, id).Error; err != nil {
+		fail(c, consts.StatusNotFound, "演员不存在")
+		return
+	}
+	var input struct {
+		Favorite *bool `json:"favorite"`
+	}
+	if err := bindJSON(c, &input); err != nil || input.Favorite == nil {
+		fail(c, consts.StatusBadRequest, "收藏状态无效")
+		return
+	}
+	actor.Favorite = *input.Favorite
+	if err := s.db.Save(&actor).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "更新演员收藏失败")
+		return
+	}
+	ok(c, actor)
 }
 
 // ---------- 分类 ----------

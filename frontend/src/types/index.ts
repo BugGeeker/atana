@@ -23,6 +23,7 @@ export interface Actor {
   name_original: string
   movie_count: number
   characters: string[]
+  favorite: boolean
 }
 
 export interface Category {

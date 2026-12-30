@@ -168,6 +168,7 @@ type Actor struct {
 	Avatar       string    `gorm:"size:1024" json:"avatar"`
 	NameCN       string    `gorm:"size:128;index" json:"name_cn"`
 	NameOriginal string    `gorm:"size:128" json:"name_original"`
+	Favorite     bool      `gorm:"default:false" json:"favorite"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
 }

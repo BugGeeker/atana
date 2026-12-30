@@ -266,10 +266,14 @@ export const collectionsApi = {
 }
 
 export const actorsApi = {
-  async list(query = '') {
+  async list(query = '', favorite = false) {
     const { data } = await http.get<{ items: Actor[]; total: number }>('/api/actors', {
-      params: query ? { query } : undefined,
+      params: { ...(query ? { query } : {}), ...(favorite ? { favorite: 'yes' } : {}) },
     })
+    return data
+  },
+  async setFavorite(id: number, favorite: boolean) {
+    const { data } = await http.post<Actor>(`/api/actors/${id}/favorite`, { favorite })
     return data
   },
   async create(payload: { avatar: string; name_cn: string; name_original: string }) {

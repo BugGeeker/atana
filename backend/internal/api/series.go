@@ -115,6 +115,9 @@ func (s *Server) listSeries(c *app.RequestContext) {
 		like := "%" + keyword + "%"
 		query = query.Where("title LIKE ? OR original_title LIKE ?", like, like)
 	}
+	if strings.EqualFold(strings.TrimSpace(c.Query("favorite")), "yes") {
+		query = query.Where("favorite = ?", true)
+	}
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
 		fail(c, consts.StatusInternalServerError, "查询剧集失败")
