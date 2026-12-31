@@ -1,5 +1,5 @@
 <template>
-  <GkDialog :open="open" title="编辑影片" size="large" @close="emit('close')">
+  <GkDialog :open="open" title="编辑影片" size="xlarge" @close="emit('close')">
     <form class="movie-form" @submit.prevent="submit">
       <section class="form-section">
         <h3>基本信息</h3>

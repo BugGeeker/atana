@@ -79,6 +79,12 @@ const router = createRouter({
       meta: { title: '演员' },
     },
     {
+      path: '/actors/:id(\\d+)',
+      name: 'actor-detail',
+      component: () => import('../pages/ActorDetailPage.vue'),
+      meta: { title: '演职人员详情' },
+    },
+    {
       path: '/categories',
       name: 'categories',
       component: () => import('../pages/CategoriesPage.vue'),

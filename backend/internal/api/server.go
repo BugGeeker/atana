@@ -67,6 +67,8 @@ func (s *Server) Register(h *server.Hertz) {
 	post("/auth/change-password", s.changePassword)
 
 	get("/stats", s.stats)
+	get("/stats/summary", s.statsSummary)
+	get("/favorites", s.listFavorites)
 	get("/tasks", s.listTasks)
 	// SSE 实时推送任务进度，需要保留请求上下文以感知连接断开。
 	api.GET("/tasks/stream", s.streamTasks)
@@ -102,12 +104,14 @@ func (s *Server) Register(h *server.Hertz) {
 
 	get("/series", s.listSeries)
 	get("/series/:id", s.getSeries)
+	put("/series/:id", s.updateSeries)
 	post("/series/:id/scrape", s.scrapeSeries)
 	post("/series/:id/watched", s.setSeriesWatched)
 	post("/series/:id/favorite", s.setSeriesFavorite)
 	del("/series/:id", s.deleteSeries)
 
 	get("/actors", s.listActors)
+	get("/actors/:id", s.getActor)
 	post("/actors", s.createActor)
 	post("/actors/:id/favorite", s.setActorFavorite)
 	put("/actors/:id", s.updateActor)
@@ -606,6 +610,91 @@ func (s *Server) changePassword(c *app.RequestContext) {
 }
 
 // ---------- 概览 ----------
+
+type mediaLibrarySummary struct {
+	ID    uint   `json:"id"`
+	Name  string `json:"name"`
+	Count int64  `json:"count"`
+}
+
+func (s *Server) statsSummary(c *app.RequestContext) {
+	user := currentUser(c)
+	libraryIDs, all := s.accessibleLibraryIDs(user)
+	if !all && len(libraryIDs) == 0 {
+		ok(c, utils.H{"all": 0, "favorites": 0, "movies": 0, "tv": 0, "other": 0, "libraries": []mediaLibrarySummary{}})
+		return
+	}
+
+	movieQuery := s.db.Model(&model.Movie{})
+	seriesQuery := s.db.Model(&model.Series{})
+	favoriteMovieQuery := s.db.Model(&model.Movie{}).Where("favorite = ?", true)
+	favoriteSeriesQuery := s.db.Model(&model.Series{}).Where("favorite = ?", true)
+	if !all {
+		movieQuery = movieQuery.Where("library_id IN ?", libraryIDs)
+		seriesQuery = seriesQuery.Where("library_id IN ?", libraryIDs)
+		favoriteMovieQuery = favoriteMovieQuery.Where("library_id IN ?", libraryIDs)
+		favoriteSeriesQuery = favoriteSeriesQuery.Where("library_id IN ?", libraryIDs)
+	}
+
+	var movies, tvEpisodes, other, series, favoriteMovies, favoriteSeries, favoriteActors int64
+	if err := movieQuery.Where("media_type = ?", "movie").Count(&movies).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "统计电影数量失败")
+		return
+	}
+	if err := movieQuery.Where("media_type = ?", "tv").Count(&tvEpisodes).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "统计电视剧单集数量失败")
+		return
+	}
+	if err := movieQuery.Where("media_type <> ? AND media_type <> ?", "movie", "tv").Count(&other).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "统计其他媒体数量失败")
+		return
+	}
+	if err := seriesQuery.Count(&series).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "统计电视剧数量失败")
+		return
+	}
+	if err := favoriteMovieQuery.Count(&favoriteMovies).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "统计收藏数量失败")
+		return
+	}
+	if err := favoriteSeriesQuery.Count(&favoriteSeries).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "统计收藏数量失败")
+		return
+	}
+
+	libraries := make([]mediaLibrarySummary, 0)
+	libraryQuery := s.db.Model(&model.Library{}).Order("id ASC")
+	if !all {
+		libraryQuery = libraryQuery.Where("id IN ?", libraryIDs)
+	}
+	var records []model.Library
+	if err := libraryQuery.Find(&records).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "读取媒体库失败")
+		return
+	}
+	for _, library := range records {
+		var movieCount, seriesCount int64
+		if err := s.db.Model(&model.Movie{}).Where("library_id = ?", library.ID).Count(&movieCount).Error; err != nil {
+			fail(c, consts.StatusInternalServerError, "统计媒体库数量失败")
+			return
+		}
+		if err := s.db.Model(&model.Series{}).Where("library_id = ?", library.ID).Count(&seriesCount).Error; err != nil {
+			fail(c, consts.StatusInternalServerError, "统计媒体库数量失败")
+			return
+		}
+		libraries = append(libraries, mediaLibrarySummary{ID: library.ID, Name: library.Name, Count: movieCount + seriesCount})
+	}
+
+	if err := s.db.Model(&model.Actor{}).Where("favorite = ?", true).Count(&favoriteActors).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "统计收藏演员数量失败")
+		return
+	}
+	tv := tvEpisodes + series
+	ok(c, utils.H{
+		"all": movies + tv + other, "favorites": favoriteMovies + favoriteSeries + favoriteActors,
+		"movies": movies, "tv": tv, "other": other, "libraries": libraries,
+	})
+}
 
 func (s *Server) stats(c *app.RequestContext) {
 	user := currentUser(c)

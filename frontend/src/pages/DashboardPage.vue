@@ -68,6 +68,7 @@
           :admin="auth.isAdmin"
           @edit="openEdit"
           @play="openPlayer"
+          @updated="onUpdated"
         />
       </div>
       <div v-else class="empty-state">
@@ -165,6 +166,13 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+function onUpdated(movie: Movie) {
+  const current = stats.value
+  if (!current) return
+  const index = current.recent.findIndex((item) => item.id === movie.id)
+  if (index >= 0) current.recent[index] = movie
 }
 
 function openEdit(movie: Movie) {

@@ -74,6 +74,7 @@
           :admin="auth.isAdmin"
           @edit="openEdit"
           @play="openPlayer"
+          @updated="onUpdated"
         />
       </div>
 
@@ -379,6 +380,11 @@ function goPage(target: number) {
   page.value = target
   void load()
   window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+function onUpdated(movie: Movie) {
+  const index = items.value.findIndex((item) => item.id === movie.id)
+  if (index >= 0) items.value[index] = movie
 }
 
 function openEdit(movie: Movie) {

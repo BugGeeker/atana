@@ -333,14 +333,23 @@ func (s *Server) setMovieFlag(c *app.RequestContext, field string) {
 		fail(c, consts.StatusBadRequest, "缺少参数: "+field)
 		return
 	}
-	if err := s.db.Model(&movie).Update(field, *value).Error; err != nil {
-		fail(c, consts.StatusInternalServerError, "保存影片状态失败: "+err.Error())
-		return
-	}
+	updates := map[string]any{field: *value}
 	if field == "watched" {
 		movie.Watched = *value
 	} else {
 		movie.Favorite = *value
+		if *value {
+			now := time.Now()
+			movie.FavoritedAt = &now
+			updates["favorited_at"] = &now
+		} else {
+			movie.FavoritedAt = nil
+			updates["favorited_at"] = nil
+		}
+	}
+	if err := s.db.Model(&movie).Updates(updates).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "保存影片状态失败: "+err.Error())
+		return
 	}
 	ok(c, s.buildMovieDTO(movie, true))
 }

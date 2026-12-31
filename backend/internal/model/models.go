@@ -59,35 +59,36 @@ type Movie struct {
 	OriginalTitle string `gorm:"size:255" json:"original_title"`
 	Code          string `gorm:"size:64;index" json:"code"`
 	// MediaType 区分普通影片与剧集单集：movie / tv。剧集单集通过 SeriesID 归属到剧集。
-	MediaType       string    `gorm:"size:16;index;default:movie" json:"media_type"`
-	SeriesID        uint      `gorm:"index" json:"series_id"`
-	SeasonNumber    int       `json:"season_number"`
-	EpisodeNumber   int       `json:"episode_number"`
-	EpisodeTitle    string    `gorm:"size:255" json:"episode_title"`
-	Cover           string    `gorm:"size:1024" json:"cover"`
-	Backdrop        string    `gorm:"size:1024" json:"backdrop"`
-	Logo            string    `gorm:"size:1024" json:"logo"`
-	Overview        string    `gorm:"type:text" json:"overview"`
-	Rating          float64   `json:"rating"`
-	ReleaseDate     string    `gorm:"size:32" json:"release_date"`
-	Country         string    `gorm:"size:64" json:"country"`
-	Certification   string    `gorm:"size:32" json:"certification"`
-	ScrapeSource    string    `gorm:"size:64" json:"scrape_source"`
-	ScrapeSourceID  string    `gorm:"size:128" json:"scrape_source_id"`
-	ScrapeSourceURL string    `gorm:"size:512" json:"scrape_source_url"`
-	FilePath        string    `gorm:"size:1024" json:"file_path"`
-	FileSize        int64     `json:"file_size"`
-	Duration        int       `json:"duration"`
-	Width           int       `json:"width"`
-	Height          int       `json:"height"`
-	Resolution      string    `gorm:"size:16" json:"resolution"`
-	VideoRange      string    `gorm:"size:16" json:"video_range"`
-	AudioSpec       string    `gorm:"size:32" json:"audio_spec"`
-	SpecsProbed     bool      `gorm:"default:false" json:"-"`
-	Watched         bool      `gorm:"default:false" json:"watched"`
-	Favorite        bool      `gorm:"default:false" json:"favorite"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	MediaType       string     `gorm:"size:16;index;default:movie" json:"media_type"`
+	SeriesID        uint       `gorm:"index" json:"series_id"`
+	SeasonNumber    int        `json:"season_number"`
+	EpisodeNumber   int        `json:"episode_number"`
+	EpisodeTitle    string     `gorm:"size:255" json:"episode_title"`
+	Cover           string     `gorm:"size:1024" json:"cover"`
+	Backdrop        string     `gorm:"size:1024" json:"backdrop"`
+	Logo            string     `gorm:"size:1024" json:"logo"`
+	Overview        string     `gorm:"type:text" json:"overview"`
+	Rating          float64    `json:"rating"`
+	ReleaseDate     string     `gorm:"size:32" json:"release_date"`
+	Country         string     `gorm:"size:64" json:"country"`
+	Certification   string     `gorm:"size:32" json:"certification"`
+	ScrapeSource    string     `gorm:"size:64" json:"scrape_source"`
+	ScrapeSourceID  string     `gorm:"size:128" json:"scrape_source_id"`
+	ScrapeSourceURL string     `gorm:"size:512" json:"scrape_source_url"`
+	FilePath        string     `gorm:"size:1024" json:"file_path"`
+	FileSize        int64      `json:"file_size"`
+	Duration        int        `json:"duration"`
+	Width           int        `json:"width"`
+	Height          int        `json:"height"`
+	Resolution      string     `gorm:"size:16" json:"resolution"`
+	VideoRange      string     `gorm:"size:16" json:"video_range"`
+	AudioSpec       string     `gorm:"size:32" json:"audio_spec"`
+	SpecsProbed     bool       `gorm:"default:false" json:"-"`
+	Watched         bool       `gorm:"default:false" json:"watched"`
+	Favorite        bool       `gorm:"default:false" json:"favorite"`
+	FavoritedAt     *time.Time `json:"favorited_at"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
 // PlaybackProgress 保存用户对影片或剧集单集的续播位置。
@@ -115,25 +116,26 @@ type MovieActor struct {
 
 // Series 电视剧整体元数据（剧集级），单集文件以 Movie 记录并通过 SeriesID 归属。
 type Series struct {
-	ID              uint      `gorm:"primaryKey" json:"id"`
-	LibraryID       uint      `gorm:"index" json:"library_id"`
-	Title           string    `gorm:"size:255;index" json:"title"`
-	OriginalTitle   string    `gorm:"size:255" json:"original_title"`
-	Cover           string    `gorm:"size:1024" json:"cover"`
-	Backdrop        string    `gorm:"size:1024" json:"backdrop"`
-	Logo            string    `gorm:"size:1024" json:"logo"`
-	Overview        string    `gorm:"type:text" json:"overview"`
-	Rating          float64   `json:"rating"`
-	FirstAirDate    string    `gorm:"size:32" json:"first_air_date"`
-	Country         string    `gorm:"size:64" json:"country"`
-	Certification   string    `gorm:"size:32" json:"certification"`
-	ScrapeSource    string    `gorm:"size:64" json:"scrape_source"`
-	ScrapeSourceID  string    `gorm:"size:128;index" json:"scrape_source_id"`
-	ScrapeSourceURL string    `gorm:"size:512" json:"scrape_source_url"`
-	Watched         bool      `gorm:"default:false" json:"watched"`
-	Favorite        bool      `gorm:"default:false" json:"favorite"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	ID              uint       `gorm:"primaryKey" json:"id"`
+	LibraryID       uint       `gorm:"index" json:"library_id"`
+	Title           string     `gorm:"size:255;index" json:"title"`
+	OriginalTitle   string     `gorm:"size:255" json:"original_title"`
+	Cover           string     `gorm:"size:1024" json:"cover"`
+	Backdrop        string     `gorm:"size:1024" json:"backdrop"`
+	Logo            string     `gorm:"size:1024" json:"logo"`
+	Overview        string     `gorm:"type:text" json:"overview"`
+	Rating          float64    `json:"rating"`
+	FirstAirDate    string     `gorm:"size:32" json:"first_air_date"`
+	Country         string     `gorm:"size:64" json:"country"`
+	Certification   string     `gorm:"size:32" json:"certification"`
+	ScrapeSource    string     `gorm:"size:64" json:"scrape_source"`
+	ScrapeSourceID  string     `gorm:"size:128;index" json:"scrape_source_id"`
+	ScrapeSourceURL string     `gorm:"size:512" json:"scrape_source_url"`
+	Watched         bool       `gorm:"default:false" json:"watched"`
+	Favorite        bool       `gorm:"default:false" json:"favorite"`
+	FavoritedAt     *time.Time `json:"favorited_at"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
 // Season 剧集的季元数据，季下的单集仍以 Movie 记录保存。
@@ -164,13 +166,15 @@ type SeriesCategory struct {
 }
 
 type Actor struct {
-	ID           uint      `gorm:"primaryKey" json:"id"`
-	Avatar       string    `gorm:"size:1024" json:"avatar"`
-	NameCN       string    `gorm:"size:128;index" json:"name_cn"`
-	NameOriginal string    `gorm:"size:128" json:"name_original"`
-	Favorite     bool      `gorm:"default:false" json:"favorite"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID           uint       `gorm:"primaryKey" json:"id"`
+	Avatar       string     `gorm:"size:1024" json:"avatar"`
+	NameCN       string     `gorm:"size:128;index" json:"name_cn"`
+	NameOriginal string     `gorm:"size:128" json:"name_original"`
+	Overview     string     `gorm:"type:text" json:"overview"`
+	Favorite     bool       `gorm:"default:false" json:"favorite"`
+	FavoritedAt  *time.Time `json:"favorited_at"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
 type Category struct {

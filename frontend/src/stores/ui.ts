@@ -13,6 +13,11 @@ interface ConfirmState {
 export const useUiStore = defineStore('ui', () => {
   const toast = ref('')
   const sidebarOpen = ref(false)
+  const headerBackVisible = ref(false)
+
+  function setHeaderBackVisible(visible: boolean) {
+    headerBackVisible.value = visible
+  }
   const confirmState = ref<ConfirmState>({
     open: false,
     title: '',
@@ -53,5 +58,14 @@ export const useUiStore = defineStore('ui', () => {
     confirmState.value.resolve = null
   }
 
-  return { toast, sidebarOpen, confirmState, pushToast, confirm, answerConfirm }
+  return {
+    toast,
+    sidebarOpen,
+    headerBackVisible,
+    setHeaderBackVisible,
+    confirmState,
+    pushToast,
+    confirm,
+    answerConfirm,
+  }
 })

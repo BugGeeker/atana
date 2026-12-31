@@ -1,13 +1,16 @@
 import { http } from './http'
 import type {
   Actor,
+  ActorCredit,
   AudioStream,
   Category,
   Collection,
   CollectionDetail,
   EmbeddedSubtitle,
+  FavoriteList,
   Health,
   Library,
+  MediaStatsSummary,
   Movie,
   MovieFacets,
   PlaybackProgress,
@@ -19,6 +22,7 @@ import type {
   ScrapeSource,
   Series,
   SeriesDetail,
+  SeriesInput,
   Stats,
   StorageEntry,
   StorageItem,
@@ -66,12 +70,23 @@ export const systemApi = {
     const { data } = await http.get<Stats>('/api/stats')
     return data
   },
+  async statsSummary() {
+    const { data } = await http.get<MediaStatsSummary>('/api/stats/summary')
+    return data
+  },
   async tasks() {
     const { data } = await http.get<TaskList>('/api/tasks')
     return data
   },
   async clearTasks() {
     const { data } = await http.post<{ removed: number }>('/api/tasks/clear')
+    return data
+  },
+}
+
+export const favoritesApi = {
+  async list(params: { sort?: string; order?: 'asc' | 'desc'; type?: string } = {}) {
+    const { data } = await http.get<FavoriteList>('/api/favorites', { params })
     return data
   },
 }
@@ -222,6 +237,10 @@ export const seriesApi = {
     const { data } = await http.post<Series>(`/api/series/${id}/favorite`, { favorite })
     return data
   },
+  async update(id: number, payload: SeriesInput) {
+    const { data } = await http.put<Series>(`/api/series/${id}`, payload)
+    return data
+  },
   async scrape(
     id: number,
     payload: { source_id?: number; query?: string; candidate_id?: string } = {},
@@ -266,6 +285,10 @@ export const collectionsApi = {
 }
 
 export const actorsApi = {
+  async get(id: number) {
+    const { data } = await http.get<{ actor: Actor; credits: ActorCredit[] }>(`/api/actors/${id}`)
+    return data
+  },
   async list(query = '', favorite = false) {
     const { data } = await http.get<{ items: Actor[]; total: number }>('/api/actors', {
       params: { ...(query ? { query } : {}), ...(favorite ? { favorite: 'yes' } : {}) },
@@ -276,11 +299,19 @@ export const actorsApi = {
     const { data } = await http.post<Actor>(`/api/actors/${id}/favorite`, { favorite })
     return data
   },
-  async create(payload: { avatar: string; name_cn: string; name_original: string }) {
+  async create(payload: {
+    avatar: string
+    name_cn: string
+    name_original: string
+    overview?: string
+  }) {
     const { data } = await http.post<Actor>('/api/actors', payload)
     return data
   },
-  async update(id: number, payload: { avatar: string; name_cn: string; name_original: string }) {
+  async update(
+    id: number,
+    payload: { avatar: string; name_cn: string; name_original: string; overview?: string },
+  ) {
     const { data } = await http.put<Actor>(`/api/actors/${id}`, payload)
     return data
   },

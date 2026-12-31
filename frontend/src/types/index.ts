@@ -16,11 +16,22 @@ export interface ActorLink {
   job: string
 }
 
+export interface ActorCredit {
+  media_type: 'movie' | 'series'
+  media_id: number
+  title: string
+  cover: string
+  release_date: string
+  job: string
+  character: string
+}
+
 export interface Actor {
   id: number
   avatar: string
   name_cn: string
   name_original: string
+  overview: string
   movie_count: number
   characters: string[]
   favorite: boolean
@@ -234,6 +245,21 @@ export interface Series {
   updated_at?: string
 }
 
+export interface SeriesInput {
+  title: string
+  original_title: string
+  cover: string
+  backdrop: string
+  logo: string
+  overview: string
+  rating: number
+  first_air_date: string
+  country: string
+  certification: string
+  category_ids: number[]
+  actors: MovieActorInput[]
+}
+
 export interface SeriesSeason {
   season_number: number
   title: string
@@ -314,6 +340,15 @@ export interface PageResult<T> {
   page_size: number
 }
 
+export interface MediaStatsSummary {
+  all: number
+  favorites: number
+  movies: number
+  tv: number
+  other: number
+  libraries: Array<{ id: number; name: string; count: number }>
+}
+
 export interface Stats {
   movies: number
   episodes: number
@@ -382,4 +417,30 @@ export interface MovieFilters {
 export interface MovieFacets {
   countries: string[]
   years: string[]
+}
+
+export type FavoriteType = 'movie' | 'series' | 'episode' | 'actor'
+
+export interface FavoriteItem {
+  type: FavoriteType
+  id: number
+  title: string
+  subtitle: string
+  cover: string
+  favorited_at?: string
+  series_id?: number
+  season_number?: number
+  episode_number?: number
+  episode_title?: string
+  season_count?: number
+  episode_count?: number
+  name_cn?: string
+  name_original?: string
+  movie_count?: number
+}
+
+export interface FavoriteList {
+  items: FavoriteItem[]
+  total: number
+  counts: Record<FavoriteType | 'all', number>
 }

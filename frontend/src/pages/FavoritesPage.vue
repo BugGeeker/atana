@@ -1,19 +1,42 @@
 <template>
   <section class="page favorites-page">
-    <nav class="tabs" aria-label="收藏类型">
-      <button
-        v-for="tab in tabs"
-        :key="tab.key"
-        type="button"
-        class="tab"
-        :class="{ active: activeTab === tab.key }"
-        :aria-selected="activeTab === tab.key"
-        role="tab"
-        @click="activeTab = tab.key"
-      >
-        {{ tab.label }} <span>{{ counts[tab.key] }}</span>
-      </button>
-    </nav>
+    <div class="head">
+      <nav class="tabs" aria-label="收藏类型">
+        <button
+          v-for="tab in tabs"
+          :key="tab.key"
+          type="button"
+          class="tab"
+          :class="{ active: activeTab === tab.key }"
+          :aria-selected="activeTab === tab.key"
+          role="tab"
+          @click="selectTab(tab.key)"
+        >
+          {{ tab.label }} <span>{{ counts[tab.key] }}</span>
+        </button>
+      </nav>
+    </div>
+
+    <div class="toolbar">
+      <GkDropdownMenu :items="sortItems" placement="left" @select="onSortSelect">
+        <template #trigger>
+          <button
+            type="button"
+            class="tool"
+            :class="{ on: sorting }"
+            aria-haspopup="menu"
+            :disabled="sorting"
+          >
+            {{ sortLabel }}
+            <Icon name="chevronDown" :size="13" />
+          </button>
+        </template>
+        <template #item="{ item }">
+          <span>{{ item.label }}</span>
+          <Icon v-if="isSortSelected(item.value)" name="check" :size="14" class="sort-check" />
+        </template>
+      </GkDropdownMenu>
+    </div>
 
     <div v-if="loading" class="loading-state">
       <span class="spinner" />
@@ -23,87 +46,26 @@
       <span><Icon name="alert" :size="24" /></span>
       <p>收藏加载失败</p>
       <small>{{ error }}</small>
-      <GkButton type="button" class="replica-btn primary" @click="load">重试</GkButton>
+      <GkButton type="button" class="replica-btn primary" @click="load()">重试</GkButton>
     </div>
     <template v-else>
-      <div
-        v-if="visibleMovies.length || visibleSeries.length || visibleActors.length"
-        class="favorite-grid"
-      >
+      <div v-if="items.length" class="favorite-grid" :class="{ sorting }">
         <RouterLink
-          v-for="movie in visibleMovies"
-          :key="`movie-${movie.id}`"
+          v-for="item in items"
+          :key="`${item.type}-${item.id}`"
           class="media-card"
-          :to="
-            movie.media_type === 'tv'
-              ? { name: 'episode-detail', params: { id: movie.id } }
-              : { name: 'movie-detail', params: { id: movie.id } }
-          "
-        >
-          <div class="poster">
-            <img
-              v-if="movie.cover"
-              :src="mediaUrl(movie.cover)"
-              :alt="movie.title"
-              loading="lazy"
-            />
-            <Icon v-else name="movie" :size="28" />
-            <span class="kind">{{ movie.media_type === 'tv' ? '剧集' : '电影' }}</span>
-          </div>
-          <div class="card-copy">
-            <b>{{
-              movie.media_type === 'tv' ? movie.episode_title || movie.title : movie.title
-            }}</b><small>{{
-              movie.media_type === 'tv'
-                ? `第 ${movie.season_number} 季 · 第 ${movie.episode_number} 集`
-                : movie.release_date || '电影'
-            }}</small>
-          </div>
-        </RouterLink>
-
-        <RouterLink
-          v-for="item in visibleSeries"
-          :key="`series-${item.id}`"
-          class="media-card"
-          :to="{ name: 'series-detail', params: { id: item.id } }"
+          :to="itemRoute(item)"
         >
           <div class="poster">
             <img v-if="item.cover" :src="mediaUrl(item.cover)" :alt="item.title" loading="lazy" />
-            <Icon v-else name="monitor" :size="28" />
-            <span class="kind">电视剧</span>
+            <Icon v-else :name="itemIcon(item.type)" :size="28" />
+            <span class="kind">{{ typeLabel(item.type) }}</span>
           </div>
           <div class="card-copy">
-            <b>{{ item.title }}</b><small
-              >{{ item.season_count }} 季 · {{ item.episode_count }} 集</small
-            >
+            <b>{{ item.title }}</b>
+            <small>{{ item.subtitle }}</small>
           </div>
         </RouterLink>
-
-        <article v-for="actor in visibleActors" :key="`actor-${actor.id}`" class="actor-card">
-          <div class="actor-avatar">
-            <img
-              v-if="actor.avatar"
-              :src="mediaUrl(actor.avatar)"
-              :alt="actor.name_cn"
-              loading="lazy"
-            />
-            <Icon v-else name="users" :size="24" />
-          </div>
-          <div class="card-copy">
-            <b>{{ actor.name_cn || actor.name_original }}</b><small>{{
-              actor.name_original || `${actor.movie_count} 部影片`
-            }}</small>
-          </div>
-          <GkButton
-            type="button"
-            class="favorite-toggle"
-            :title="'取消收藏演员'"
-            aria-label="取消收藏演员"
-            @click="unfavoriteActor(actor)"
-          >
-            <Icon name="heart" :size="17" :filled="true" />
-          </GkButton>
-        </article>
       </div>
       <div v-else class="empty-state">
         <span><Icon name="heart" :size="26" /></span>
@@ -119,8 +81,9 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import GkButton from '../components/geek-ui/GkButton.vue'
-import { actorsApi, moviesApi, seriesApi } from '../services/api'
-import type { Actor, Movie, Series } from '../types'
+import GkDropdownMenu, { type GkDropdownItem } from '../components/geek-ui/GkDropdownMenu.vue'
+import { favoritesApi } from '../services/api'
+import type { FavoriteItem, FavoriteType } from '../types'
 import { mediaUrl } from '../utils/format'
 
 const tabs = [
@@ -132,67 +95,98 @@ const tabs = [
 ] as const
 
 type TabKey = (typeof tabs)[number]['key']
-const activeTab = ref<TabKey>('all')
-const movies = ref<Movie[]>([])
-const series = ref<Series[]>([])
-const actors = ref<Actor[]>([])
-const loading = ref(true)
-const error = ref('')
-const movieItems = computed(() => movies.value.filter((item) => item.media_type !== 'tv'))
-const episodeItems = computed(() => movies.value.filter((item) => item.media_type === 'tv'))
-const counts = computed<Record<TabKey, number>>(() => ({
-  all: movies.value.length + series.value.length + actors.value.length,
-  movie: movieItems.value.length,
-  series: series.value.length,
-  episode: episodeItems.value.length,
-  actor: actors.value.length,
-}))
-const total = computed(() => counts.value.all)
-const activeLabel = computed(() => tabs.find((tab) => tab.key === activeTab.value)?.label || '')
-const visibleMovies = computed(() =>
-  activeTab.value === 'all' || activeTab.value === 'movie'
-    ? movieItems.value
-    : activeTab.value === 'episode'
-      ? episodeItems.value
-      : [],
-)
-const visibleSeries = computed(() =>
-  activeTab.value === 'all' || activeTab.value === 'series' ? series.value : [],
-)
-const visibleActors = computed(() =>
-  activeTab.value === 'all' || activeTab.value === 'actor' ? actors.value : [],
-)
 
-async function load() {
-  loading.value = true
+const sortOptions = [
+  { value: 'favorited', label: '收藏时间' },
+  { value: 'type', label: '类型' },
+  { value: 'name', label: '名称' },
+] as const
+
+type SortKey = (typeof sortOptions)[number]['value']
+
+const activeTab = ref<TabKey>('all')
+const sort = ref<SortKey>('favorited')
+const order = ref<'asc' | 'desc'>('desc')
+const items = ref<FavoriteItem[]>([])
+const counts = ref<Record<TabKey, number>>({ all: 0, movie: 0, series: 0, episode: 0, actor: 0 })
+const loading = ref(true)
+const sorting = ref(false)
+const error = ref('')
+
+const activeLabel = computed(() => tabs.find((tab) => tab.key === activeTab.value)?.label || '')
+const sortLabel = computed(
+  () => sortOptions.find((option) => option.value === sort.value)?.label || '收藏时间',
+)
+const sortItems = computed<GkDropdownItem[]>(() => [
+  ...sortOptions.map((option) => ({ label: option.label, value: `sort:${option.value}` })),
+  { divider: true },
+  { label: '升序', value: 'order:asc' },
+  { label: '降序', value: 'order:desc' },
+])
+
+function isSortSelected(value: unknown) {
+  if (typeof value !== 'string') return false
+  return value === `sort:${sort.value}` || value === `order:${order.value}`
+}
+
+function selectTab(key: TabKey) {
+  if (activeTab.value === key) return
+  activeTab.value = key
+  void load(false)
+}
+
+function onSortSelect(item: GkDropdownItem) {
+  if (typeof item.value !== 'string') return
+  const [key, value] = item.value.split(':')
+  if (key === 'sort' && value) sort.value = value as SortKey
+  else if (key === 'order' && (value === 'asc' || value === 'desc')) order.value = value
+  else return
+  void load(false)
+}
+
+function itemRoute(item: FavoriteItem) {
+  if (item.type === 'actor') return { name: 'actor-detail', params: { id: item.id } }
+  if (item.type === 'series') return { name: 'series-detail', params: { id: item.id } }
+  if (item.type === 'episode') return { name: 'episode-detail', params: { id: item.id } }
+  return { name: 'movie-detail', params: { id: item.id } }
+}
+
+function itemIcon(type: FavoriteType) {
+  if (type === 'actor') return 'users'
+  if (type === 'series') return 'monitor'
+  return 'movie'
+}
+
+function typeLabel(type: FavoriteType) {
+  if (type === 'actor') return '演员'
+  if (type === 'series') return '电视剧'
+  if (type === 'episode') return '剧集'
+  return '电影'
+}
+
+async function load(showSpinner = true) {
+  if (showSpinner) loading.value = true
+  else sorting.value = true
   error.value = ''
   try {
-    const [movieResult, episodeResult, seriesResult, actorResult] = await Promise.all([
-      moviesApi.list({ favorite: 'yes', media_type: 'movie', page: 1, page_size: 100 }),
-      moviesApi.list({ favorite: 'yes', media_type: 'tv', page: 1, page_size: 100 }),
-      seriesApi.list({ favorite: 'yes', page: 1, page_size: 100 }),
-      actorsApi.list('', true),
-    ])
-    movies.value = [...movieResult.items, ...episodeResult.items]
-    series.value = seriesResult.items
-    actors.value = actorResult.items
+    const result = await favoritesApi.list({
+      sort: sort.value,
+      order: order.value,
+      type: activeTab.value,
+    })
+    items.value = result.items
+    counts.value = result.counts
   } catch (err) {
     error.value = (err as Error).message
   } finally {
     loading.value = false
+    sorting.value = false
   }
 }
 
-async function unfavoriteActor(actor: Actor) {
-  try {
-    await actorsApi.setFavorite(actor.id, false)
-    actors.value = actors.value.filter((item) => item.id !== actor.id)
-  } catch (err) {
-    error.value = (err as Error).message
-  }
-}
-
-onMounted(load)
+onMounted(() => {
+  void load()
+})
 </script>
 
 <style scoped lang="scss">
@@ -200,31 +194,18 @@ onMounted(load)
   display: grid;
   gap: 20px;
 }
-.page-heading {
+.head {
   display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 16px;
-}
-.page-heading h1 {
-  margin: 0;
-  font-size: var(--text-2xl);
-}
-.page-heading p {
-  margin: 6px 0 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-.total {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  white-space: nowrap;
+  align-items: stretch;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
 }
 .tabs {
   display: flex;
+  flex: 1;
+  min-width: 0;
   gap: 6px;
   overflow-x: auto;
-  border-bottom: 1px solid var(--line);
 }
 .tab {
   display: inline-flex;
@@ -248,21 +229,31 @@ onMounted(load)
   color: var(--accent);
   font-weight: 600;
 }
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sort-check {
+  margin-left: auto;
+  color: var(--accent);
+}
 .favorite-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 18px 14px;
+  transition: opacity 0.15s ease;
 }
-.media-card,
-.actor-card {
+.favorite-grid.sorting {
+  opacity: 0.55;
+}
+.media-card {
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--panel);
   color: var(--text);
-}
-.media-card {
   transition:
     transform 0.16s ease,
     border-color 0.16s ease;
@@ -314,46 +305,10 @@ onMounted(load)
   color: var(--muted);
   font-size: var(--text-xs);
 }
-.actor-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-}
-.actor-avatar {
-  display: grid;
-  aspect-ratio: 2 / 3;
-  place-items: center;
-  overflow: hidden;
-  background: var(--control);
-  color: var(--muted);
-}
-.actor-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.favorite-toggle {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.65);
-  color: var(--accent);
-  cursor: pointer;
-}
 @media (max-width: 600px) {
   .favorite-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
-  }
-  .page-heading h1 {
-    font-size: var(--text-xl);
   }
 }
 </style>

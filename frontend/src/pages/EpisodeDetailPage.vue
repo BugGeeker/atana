@@ -70,6 +70,17 @@
             >
               <template #icon><Icon name="eye" :size="24" /></template>
             </GkButton>
+            <GkButton
+              :variant="detail.favorite ? 'accent' : 'default'"
+              shape="circle"
+              size="large"
+              :title="detail.favorite ? '取消收藏' : '收藏'"
+              :aria-pressed="detail.favorite"
+              :disabled="stateSaving"
+              @click="toggleFavorite"
+            >
+              <template #icon><Icon name="heart" :size="24" :filled="detail.favorite" /></template>
+            </GkButton>
             <GkDropdownMenu :items="moreMenuItems" placement="left" @select="onMoreMenuSelect">
               <template #trigger>
                 <GkButton shape="circle" aria-haspopup="menu" size="large">
@@ -154,7 +165,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, RouterLink, useRoute, useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import GkButton from '../components/geek-ui/GkButton.vue'
 import GkTag from '../components/geek-ui/GkTag.vue'
@@ -216,7 +227,9 @@ const episodeTag = computed(() => {
   const episode = String(movie.episode_number).padStart(2, '0')
   return `S${season}E${episode}`
 })
-const seasonText = computed(() => `第 ${detail.value?.season_number || 1} 季`)
+const seasonText = computed(
+  () => `第 ${detail.value?.season_number || 1} 季 第 ${detail.value?.episode_number || 1} 集`,
+)
 const episodeTitle = computed(() => {
   const movie = detail.value
   if (!movie) return ''
@@ -311,7 +324,9 @@ function onMoreMenuSelect(item: GkDropdownItem) {
   else if (item.value === 'subtitles') openDialog('subtitle')
 }
 
+onBeforeRouteLeave(() => ui.setHeaderBackVisible(false))
 onMounted(() => {
+  ui.setHeaderBackVisible(true)
   void loadOptions()
 })
 
@@ -348,6 +363,20 @@ async function toggleWatched() {
   try {
     detail.value = await moviesApi.setWatched(detail.value.id, next)
     ui.pushToast(next ? '已标记为已观看' : '已取消观看标记')
+  } catch (err) {
+    ui.pushToast((err as Error).message)
+  } finally {
+    stateSaving.value = false
+  }
+}
+
+async function toggleFavorite() {
+  if (!detail.value || stateSaving.value) return
+  const next = !detail.value.favorite
+  stateSaving.value = true
+  try {
+    detail.value = await moviesApi.setFavorite(detail.value.id, next)
+    ui.pushToast(next ? '已收藏单集' : '已取消收藏')
   } catch (err) {
     ui.pushToast((err as Error).message)
   } finally {
@@ -410,6 +439,9 @@ async function confirmDelete() {
 }
 .hero-info {
   @include hero-info(var(--text-sm));
+  // 单集页 hero-info 直接放在 .hero 的列布局里，不能纵向撑满，否则内容会贴到背景图顶部；
+  // 设为自然高度后由 .hero 的 justify-content: flex-end 贴到背景图底部。
+  flex: 0 0 auto;
 }
 .badges {
   @include badges;
@@ -427,9 +459,12 @@ async function confirmDelete() {
 .series-line {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  // 剧名与季集字号不同，按基线对齐而不是盒居中，否则小字号文字会视觉偏下。
+  align-items: baseline;
   gap: 8px;
-  margin: 2px 0 0;
+  // 与 .hero-info 的 8px gap 对称，避免上下留白不一致导致整行看起来偏下。
+  margin: 0;
+  line-height: 1.2;
 }
 .series-link {
   display: inline-flex;
@@ -438,6 +473,7 @@ async function confirmDelete() {
   color: var(--text);
   font-size: var(--text-sm);
   font-weight: 600;
+  line-height: 1.2;
   &:hover {
     color: var(--accent);
   }
@@ -446,8 +482,11 @@ async function confirmDelete() {
   }
 }
 .season {
+  display: inline-flex;
+  align-items: center;
   color: var(--muted);
   font-size: var(--text-xs);
+  line-height: 1.2;
 }
 @include more-menu;
 .delete-summary {

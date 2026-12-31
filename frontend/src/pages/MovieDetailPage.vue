@@ -118,30 +118,12 @@
           <section class="block">
             <h3>演职人员</h3>
             <div v-if="detail.actors.length" class="cast-grid">
-              <div
+              <ActorCard
                 v-for="(actor, index) in detail.actors"
                 :key="`${actor.actor_id}-${index}`"
-                class="cast-item"
-              >
-                <span class="cast-avatar">
-                  <img
-                    v-if="actor.avatar"
-                    :src="mediaUrl(actor.avatar)"
-                    alt=""
-                    referrerpolicy="no-referrer"
-                  />
-                  <template v-else>{{
-                    avatarInitial(actor.name_cn || actor.name_original)
-                  }}</template>
-                </span>
-                <b class="cast-name">{{ actor.name_cn || actor.name_original }}</b>
-                <span
-                  class="cast-role"
-                  :title="actor.character ? `饰 ${actor.character}` : actor.job || '演员'"
-                >
-                  {{ actor.character ? `饰 ${actor.character}` : actor.job || '演员' }}
-                </span>
-              </div>
+                :actor="actor"
+                size="large"
+              />
             </div>
             <p v-else class="muted">暂无演职人员信息</p>
           </section>
@@ -294,13 +276,14 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, RouterLink, useRoute, useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import GkButton from '../components/geek-ui/GkButton.vue'
 import GkTag from '../components/geek-ui/GkTag.vue'
 import GkDropdownMenu, { type GkDropdownItem } from '../components/geek-ui/GkDropdownMenu.vue'
 import GkDialog from '../components/geek-ui/GkDialog.vue'
 import MovieFormDialog from '../components/MovieFormDialog.vue'
+import ActorCard from '../components/ActorCard.vue'
 import PlayerDialog from '../components/PlayerDialog.vue'
 import ScrapeDialog from '../components/ScrapeDialog.vue'
 import SubtitleDialog from '../components/SubtitleDialog.vue'
@@ -310,7 +293,6 @@ import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
 import type { Category, Library, Movie } from '../types'
 import {
-  avatarInitial,
   codeParts,
   formatDateTime,
   formatDuration,
@@ -454,7 +436,9 @@ function goBack() {
   else void router.push('/movies')
 }
 
+onBeforeRouteLeave(() => ui.setHeaderBackVisible(false))
 onMounted(() => {
+  ui.setHeaderBackVisible(true)
   void loadOptions()
 })
 
@@ -692,48 +676,6 @@ async function confirmDelete() {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 24px 16px;
-}
-.cast-item {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-.cast-avatar {
-  display: grid;
-  width: 100px;
-  height: 100px;
-  flex: 0 0 auto;
-  place-items: center;
-  overflow: hidden;
-  border-radius: 50%;
-  background: var(--chip);
-  color: var(--muted);
-  font-size: 1.5rem;
-  font-weight: 700;
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center;
-  }
-}
-.cast-name {
-  margin-top: 12px;
-  font-size: var(--text-base);
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cast-role {
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 @include more-menu;
 @media (width <= 760px) {

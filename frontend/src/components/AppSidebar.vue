@@ -61,9 +61,27 @@
           <Icon :name="library.media_type === 'tv' ? 'monitor' : 'movie'" :size="17" />
         </span>
         <span class="label">{{ library.name }}</span>
-        <span class="count">{{ library.movie_count }}</span>
+        <span class="count">{{ libraryCounts.get(library.id) ?? '—' }}</span>
       </RouterLink>
-
+      <div class="nav-heading-row">
+        <div class="nav-heading">分类</div>
+      </div>
+      <RouterLink
+        v-for="item in summaryItems"
+        :key="item.label"
+        class="nav-item library-item"
+        :class="{ on: route.query.category === item.label }"
+        :to="
+          { path: `${item.type}` }
+        "
+        @click="ui.sidebarOpen = false"
+      >
+        <span class="mark" aria-hidden="true">
+          <Icon :name="item.icon" :size="17" />
+        </span>
+        <span class="label">{{ item.label }}</span>
+        <span class="count">{{ item.count ?? '—' }}</span>
+      </RouterLink>
       <div v-if="adminItems.length" class="nav-divider" />
       <RouterLink
         v-for="item in adminItems"
@@ -117,17 +135,18 @@ import { RouterLink, useRoute } from 'vue-router'
 import GkButton from './geek-ui/GkButton.vue'
 import Icon from './Icon.vue'
 import LibraryDialog from './LibraryDialog.vue'
-import { actorsApi, librariesApi, moviesApi, seriesApi, systemApi } from '../services/api'
+import { collectionsApi, librariesApi, systemApi } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
-import type { Health, Library } from '../types'
+import type { Health, Library, MediaStatsSummary } from '../types'
 
 const auth = useAuthStore()
 const ui = useUiStore()
 const route = useRoute()
 const health = ref<Health | null>(null)
 const libraries = ref<Library[]>([])
-const favoriteCount = ref<number | null>(null)
+const summary = ref<MediaStatsSummary | null>(null)
+const collectionCount = ref<number | null>(null)
 const libraryDialogOpen = ref(false)
 
 // 详情页等子路由也保持对应主菜单高亮。
@@ -139,9 +158,24 @@ function isActive(target: string) {
 
 const primaryItems = computed(() => [
   { to: '/dashboard', label: '首页', icon: 'home' },
-  { to: '/favorites', label: '收藏', icon: 'heart', count: favoriteCount.value ?? '—' },
-  { to: '/collections', label: '合集', icon: 'collection' },
+  { to: '/favorites', label: '收藏', icon: 'heart', count: summary.value?.favorites ?? '—' },
+  {
+    to: '/collections',
+    label: '合集',
+    icon: 'collection',
+    count: collectionCount.value ?? '—',
+  },
 ])
+
+const summaryItems = computed(() => [
+  { label: '全部', type: 'all', icon: 'all', count: summary.value?.all },
+  { label: '电影', type: 'movie', icon: 'movie', count: summary.value?.movies },
+  { label: '电视剧', type: 'tv', icon: 'monitor', count: summary.value?.tv },
+  { label: '其他', type: 'other', icon: 'other', count: summary.value?.other },
+])
+const libraryCounts = computed(
+  () => new Map((summary.value?.libraries ?? []).map((item) => [item.id, item.count])),
+)
 
 const adminItems = computed(() =>
   auth.isAdmin
@@ -165,24 +199,17 @@ async function refreshLibraries() {
 }
 
 onMounted(async () => {
-  const [healthResult, libraryResult, moviesResult, seriesResult, actorsResult] =
-    await Promise.allSettled([
-      systemApi.health(),
-      librariesApi.list(),
-      moviesApi.list({ favorite: 'yes', page: 1, page_size: 1 }),
-      seriesApi.list({ favorite: 'yes', page: 1, page_size: 1 }),
-      actorsApi.list('', true),
-    ])
+  const [healthResult, libraryResult, summaryResult, collectionsResult] = await Promise.allSettled([
+    systemApi.health(),
+    librariesApi.list(),
+    systemApi.statsSummary(),
+    collectionsApi.list(),
+  ])
   if (healthResult.status === 'fulfilled') health.value = healthResult.value
   if (libraryResult.status === 'fulfilled') libraries.value = libraryResult.value.items
-  if (
-    moviesResult.status === 'fulfilled' &&
-    seriesResult.status === 'fulfilled' &&
-    actorsResult.status === 'fulfilled'
-  ) {
-    favoriteCount.value =
-      moviesResult.value.total + seriesResult.value.total + actorsResult.value.total
-  }
+  if (summaryResult.status === 'fulfilled') summary.value = summaryResult.value
+  if (collectionsResult.status === 'fulfilled')
+    collectionCount.value = collectionsResult.value.total
 })
 </script>
 
@@ -211,6 +238,30 @@ onMounted(async () => {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+}
+
+.media-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 4px 4px;
+}
+.summary-item {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: var(--text-2xs);
+  b {
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
 }
 
 .nav-heading-row {

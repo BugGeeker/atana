@@ -171,6 +171,18 @@
                   <GkButton
                     size="small"
                     shape="circle"
+                    :variant="episode.favorite ? 'accent' : 'default'"
+                    :aria-label="episode.favorite ? '取消收藏' : '收藏'"
+                    :title="episode.favorite ? '取消收藏' : '收藏'"
+                    @click="toggleFavorite(episode)"
+                  >
+                    <template #icon
+                      ><Icon name="heart" :size="14" :filled="episode.favorite"
+                    /></template>
+                  </GkButton>
+                  <GkButton
+                    size="small"
+                    shape="circle"
                     :disabled="!episode.has_file"
                     @click="play(episode)"
                   >
@@ -184,27 +196,12 @@
           <section v-if="detail.series.actors.length" class="block">
             <h3>演职人员</h3>
             <div class="cast-grid">
-              <div
+              <ActorCard
                 v-for="(actor, index) in detail.series.actors"
                 :key="`${actor.actor_id}-${index}`"
-                class="cast-item"
-              >
-                <span class="cast-avatar">
-                  <img
-                    v-if="actor.avatar"
-                    :src="mediaUrl(actor.avatar)"
-                    alt=""
-                    referrerpolicy="no-referrer"
-                  />
-                  <template v-else>{{
-                    avatarInitial(actor.name_cn || actor.name_original)
-                  }}</template>
-                </span>
-                <b class="cast-name">{{ actor.name_cn || actor.name_original }}</b>
-                <span class="cast-role">{{
-                  actor.character ? `饰 ${actor.character}` : actor.job || '演员'
-                }}</span>
-              </div>
+                :actor="actor"
+                size="small"
+              />
             </div>
           </section>
 
@@ -218,6 +215,14 @@
       :movie="playerMovie"
       :initial-mode="playerMode"
       @close="playerMovie = null"
+    />
+
+    <SeriesFormDialog
+      :open="formOpen"
+      :series="detail?.series ?? null"
+      :categories="categories"
+      @close="formOpen = false"
+      @saved="onSaved"
     />
 
     <GkDialog :open="deleteOpen" title="删除剧集" @close="deleteOpen = false">
@@ -253,17 +258,19 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import GkButton from '../components/geek-ui/GkButton.vue'
 import GkTag from '../components/geek-ui/GkTag.vue'
 import GkDropdownMenu, { type GkDropdownItem } from '../components/geek-ui/GkDropdownMenu.vue'
 import GkDialog from '../components/geek-ui/GkDialog.vue'
+import ActorCard from '../components/ActorCard.vue'
 import PlayerDialog from '../components/PlayerDialog.vue'
-import { moviesApi, seriesApi } from '../services/api'
+import SeriesFormDialog from '../components/SeriesFormDialog.vue'
+import { categoriesApi, moviesApi, seriesApi } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
-import type { Movie, Series, SeriesDetail } from '../types'
+import type { Category, Movie, Series, SeriesDetail } from '../types'
 import { avatarInitial, mediaUrl } from '../utils/format'
 
 const auth = useAuthStore()
@@ -289,6 +296,8 @@ const moreMenuItems = computed<GkDropdownItem[]>(() => [
 ])
 const playerMovie = ref<Movie | null>(null)
 const playerMode = ref<'direct' | 'transcode'>('direct')
+const formOpen = ref(false)
+const categories = ref<Category[]>([])
 const deleteOpen = ref(false)
 const deleteMode = ref<'library' | 'file'>('library')
 const deleting = ref(false)
@@ -402,10 +411,20 @@ async function toggleWatched(episode: Movie) {
   }
 }
 
+async function toggleFavorite(episode: Movie) {
+  try {
+    const updated = await moviesApi.setFavorite(episode.id, !episode.favorite)
+    const target = activeEpisodes.value.find((item) => item.id === episode.id)
+    if (target) target.favorite = updated.favorite
+  } catch (err) {
+    ui.pushToast((err as Error).message)
+  }
+}
+
 function onMoreMenuSelect(item: GkDropdownItem) {
   if (item.value === 'sparkles') void scrape()
   else if (item.value === 'trash') deleteOpen.value = true
-  else if (item.value === 'edit') ui.pushToast('剧集编辑暂不可用')
+  else if (item.value === 'edit') formOpen.value = true
 }
 
 async function toggleSeriesWatched() {
@@ -450,6 +469,23 @@ async function scrape() {
   }
 }
 
+async function loadOptions() {
+  try {
+    const result = await categoriesApi.list()
+    categories.value = result.items
+  } catch {
+    // 编辑选项加载失败不影响详情展示
+  }
+}
+
+async function onSaved(series: Series) {
+  formOpen.value = false
+  if (detail.value) detail.value.series = series
+  ui.pushToast('剧集已更新')
+  await loadOptions()
+  await load()
+}
+
 async function confirmDelete() {
   if (!detail.value || deleting.value) return
   deleting.value = true
@@ -469,7 +505,12 @@ async function confirmDelete() {
   }
 }
 
-onMounted(load)
+onBeforeRouteLeave(() => ui.setHeaderBackVisible(false))
+onMounted(() => {
+  ui.setHeaderBackVisible(true)
+  void loadOptions()
+  void load()
+})
 </script>
 
 <style scoped lang="scss">
@@ -656,36 +697,6 @@ onMounted(load)
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: 10px;
-}
-.cast-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  text-align: center;
-  .cast-avatar {
-    display: grid;
-    width: 56px;
-    height: 56px;
-    place-items: center;
-    overflow: hidden;
-    border-radius: 50%;
-    background: var(--chip);
-    color: var(--muted);
-    font-weight: 700;
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-  }
-  .cast-name {
-    font-size: var(--text-xs);
-  }
-  .cast-role {
-    color: var(--muted);
-    font-size: var(--text-2xs);
-  }
 }
 .delete-options {
   display: flex;

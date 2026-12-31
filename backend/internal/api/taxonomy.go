@@ -17,6 +17,7 @@ type actorListItem struct {
 	Avatar       string   `json:"avatar"`
 	NameCN       string   `json:"name_cn"`
 	NameOriginal string   `json:"name_original"`
+	Overview     string   `json:"overview"`
 	MovieCount   int64    `json:"movie_count"`
 	Characters   []string `json:"characters"`
 	Favorite     bool     `json:"favorite"`
@@ -62,7 +63,7 @@ func (s *Server) listActors(c *app.RequestContext) {
 		}
 		items = append(items, actorListItem{
 			ID: actor.ID, Avatar: actor.Avatar, NameCN: actor.NameCN, NameOriginal: actor.NameOriginal,
-			MovieCount: countMap[actor.ID], Characters: characters, Favorite: actor.Favorite,
+			Overview: actor.Overview, MovieCount: countMap[actor.ID], Characters: characters, Favorite: actor.Favorite,
 		})
 	}
 	ok(c, utils.H{"items": items, "total": len(items)})
@@ -72,6 +73,60 @@ type actorInput struct {
 	Avatar       string `json:"avatar"`
 	NameCN       string `json:"name_cn"`
 	NameOriginal string `json:"name_original"`
+	Overview     string `json:"overview"`
+}
+
+type actorCredit struct {
+	MediaType   string `json:"media_type"`
+	MediaID     uint   `json:"media_id"`
+	Title       string `json:"title"`
+	Cover       string `json:"cover"`
+	ReleaseDate string `json:"release_date"`
+	Job         string `json:"job"`
+	Character   string `json:"character"`
+}
+
+func (s *Server) getActor(c *app.RequestContext) {
+	id, err := paramID(c)
+	if err != nil {
+		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	var actor model.Actor
+	if err := s.db.First(&actor, id).Error; err != nil {
+		fail(c, consts.StatusNotFound, "演员不存在")
+		return
+	}
+	user := currentUser(c)
+	credits := make([]actorCredit, 0)
+	var movieLinks []model.MovieActor
+	if err := s.db.Where("actor_id = ?", id).Order("id ASC").Find(&movieLinks).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "读取演职关联失败")
+		return
+	}
+	for _, link := range movieLinks {
+		var movie model.Movie
+		if s.db.First(&movie, link.MovieID).Error != nil || !s.movieAccessible(user, &movie) {
+			continue
+		}
+		if movie.SeriesID != 0 {
+			continue
+		}
+		credits = append(credits, actorCredit{MediaType: "movie", MediaID: movie.ID, Title: movie.Title, Cover: movie.Cover, ReleaseDate: movie.ReleaseDate, Job: link.Job, Character: link.Character})
+	}
+	var seriesLinks []model.SeriesActor
+	if err := s.db.Where("actor_id = ?", id).Order("id ASC").Find(&seriesLinks).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "读取剧集演职关联失败")
+		return
+	}
+	for _, link := range seriesLinks {
+		var series model.Series
+		if s.db.First(&series, link.SeriesID).Error != nil || !s.canAccessLibrary(user, series.LibraryID) {
+			continue
+		}
+		credits = append(credits, actorCredit{MediaType: "series", MediaID: series.ID, Title: series.Title, Cover: series.Cover, ReleaseDate: series.FirstAirDate, Job: link.Job, Character: link.Character})
+	}
+	ok(c, utils.H{"actor": actor, "credits": credits})
 }
 
 func (s *Server) createActor(c *app.RequestContext) {
@@ -95,7 +150,7 @@ func (s *Server) createActor(c *app.RequestContext) {
 	if input.NameOriginal == "" {
 		input.NameOriginal = input.NameCN
 	}
-	actor := model.Actor{Avatar: strings.TrimSpace(input.Avatar), NameCN: input.NameCN, NameOriginal: input.NameOriginal}
+	actor := model.Actor{Avatar: strings.TrimSpace(input.Avatar), NameCN: input.NameCN, NameOriginal: input.NameOriginal, Overview: strings.TrimSpace(input.Overview)}
 	if err := s.db.Create(&actor).Error; err != nil {
 		fail(c, consts.StatusInternalServerError, "创建演员失败: "+err.Error())
 		return
@@ -125,6 +180,7 @@ func (s *Server) updateActor(c *app.RequestContext) {
 	actor.Avatar = strings.TrimSpace(input.Avatar)
 	actor.NameCN = strings.TrimSpace(input.NameCN)
 	actor.NameOriginal = strings.TrimSpace(input.NameOriginal)
+	actor.Overview = strings.TrimSpace(input.Overview)
 	if actor.NameCN == "" && actor.NameOriginal == "" {
 		fail(c, consts.StatusBadRequest, "中文名与原名至少填写一项")
 		return
@@ -177,6 +233,12 @@ func (s *Server) setActorFavorite(c *app.RequestContext) {
 		return
 	}
 	actor.Favorite = *input.Favorite
+	if *input.Favorite {
+		now := time.Now()
+		actor.FavoritedAt = &now
+	} else {
+		actor.FavoritedAt = nil
+	}
 	if err := s.db.Save(&actor).Error; err != nil {
 		fail(c, consts.StatusInternalServerError, "更新演员收藏失败")
 		return

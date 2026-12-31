@@ -192,14 +192,23 @@ func (s *Server) setSeriesFlag(c *app.RequestContext, field string) {
 		fail(c, consts.StatusBadRequest, "缺少参数: "+field)
 		return
 	}
-	if err := s.db.Model(&series).Update(field, *value).Error; err != nil {
-		fail(c, consts.StatusInternalServerError, "保存剧集状态失败: "+err.Error())
-		return
-	}
+	updates := map[string]any{field: *value}
 	if field == "watched" {
 		series.Watched = *value
 	} else {
 		series.Favorite = *value
+		if *value {
+			now := time.Now()
+			series.FavoritedAt = &now
+			updates["favorited_at"] = &now
+		} else {
+			series.FavoritedAt = nil
+			updates["favorited_at"] = nil
+		}
+	}
+	if err := s.db.Model(&series).Updates(updates).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "保存剧集状态失败: "+err.Error())
+		return
 	}
 	ok(c, s.buildSeriesDTO(series, true))
 }
@@ -265,6 +274,69 @@ func (s *Server) getSeries(c *app.RequestContext) {
 		seasons = append(seasons, item)
 	}
 	ok(c, seriesDetailDTO{Series: s.buildSeriesDTO(series, true), Seasons: seasons})
+}
+
+type seriesInput struct {
+	Title         string            `json:"title"`
+	OriginalTitle string            `json:"original_title"`
+	Cover         string            `json:"cover"`
+	Backdrop      string            `json:"backdrop"`
+	Logo          string            `json:"logo"`
+	Overview      string            `json:"overview"`
+	Rating        float64           `json:"rating"`
+	FirstAirDate  string            `json:"first_air_date"`
+	Country       string            `json:"country"`
+	Certification string            `json:"certification"`
+	CategoryIDs   []uint            `json:"category_ids"`
+	CategoryNames []string          `json:"category_names"`
+	Actors        []movieActorInput `json:"actors"`
+}
+
+// updateSeries 手工编辑剧集元数据，可选择同步更新分类与演职人员关系。
+func (s *Server) updateSeries(c *app.RequestContext) {
+	if _, allowed := requireAdmin(c); !allowed {
+		return
+	}
+	id, err := paramID(c)
+	if err != nil {
+		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	var series model.Series
+	if err := s.db.First(&series, id).Error; err != nil {
+		fail(c, consts.StatusNotFound, "剧集不存在")
+		return
+	}
+	var input seriesInput
+	if err := bindJSON(c, &input); err != nil {
+		fail(c, consts.StatusBadRequest, err.Error())
+		return
+	}
+	if strings.TrimSpace(input.Title) == "" {
+		fail(c, consts.StatusBadRequest, "剧名不能为空")
+		return
+	}
+	series.Title = strings.TrimSpace(input.Title)
+	series.OriginalTitle = strings.TrimSpace(input.OriginalTitle)
+	series.Cover = strings.TrimSpace(input.Cover)
+	series.Backdrop = strings.TrimSpace(input.Backdrop)
+	series.Logo = strings.TrimSpace(input.Logo)
+	series.Overview = input.Overview
+	series.Rating = input.Rating
+	series.FirstAirDate = strings.TrimSpace(input.FirstAirDate)
+	series.Country = strings.TrimSpace(input.Country)
+	series.Certification = strings.TrimSpace(input.Certification)
+	if err := s.db.Save(&series).Error; err != nil {
+		fail(c, consts.StatusInternalServerError, "保存剧集失败: "+err.Error())
+		return
+	}
+	if input.CategoryIDs != nil || input.CategoryNames != nil {
+		_ = s.replaceSeriesCategories(series.ID, input.CategoryIDs, input.CategoryNames)
+	}
+	if input.Actors != nil {
+		_ = s.replaceSeriesActors(series.ID, input.Actors)
+	}
+	ok(c, s.buildSeriesDTO(series, true))
 }
 
 // scrapeSeries 重新刮削剧集级元数据，并为尚未刮削的单集重新触发刮削任务。

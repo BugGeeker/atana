@@ -1,5 +1,5 @@
 <template>
-  <header class="header" :class="{ 'on-detail': showBack, 'is-scrolled': scrolled }">
+  <header class="header" :class="{ 'on-detail': ui.headerBackVisible, 'is-scrolled': scrolled }">
     <GkButton
       type="button"
       shape="circle"
@@ -33,7 +33,7 @@
     </h1>
 
     <GkButton
-      v-if="showBack"
+      v-if="ui.headerBackVisible"
       type="button"
       shape="circle"
       title="返回"
@@ -324,14 +324,6 @@ function toggleGroup(key: string) {
 
 const initial = computed(() =>
   (auth.user?.display_name || auth.user?.username || 'A').slice(0, 1).toUpperCase(),
-)
-
-const showBack = computed(
-  () =>
-    route.name === 'movie-detail' ||
-    route.name === 'episode-detail' ||
-    route.name === 'collection-detail' ||
-    route.name === 'series-detail',
 )
 
 function goBack() {

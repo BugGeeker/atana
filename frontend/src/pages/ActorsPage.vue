@@ -120,6 +120,10 @@
           <span>原名</span>
           <gk-input v-model="form.name_original" class="input" placeholder="如 Lin Xia" />
         </label>
+        <label class="field">
+          <span>简介</span>
+          <textarea v-model="form.overview" class="textarea" rows="5" placeholder="演职人员简介" />
+        </label>
         <p class="dialog-note">中文名与原名至少填写一项。</p>
         <p v-if="formError" class="dialog-note error">{{ formError }}</p>
       </form>
@@ -155,7 +159,7 @@ const modalOpen = ref(false)
 const editing = ref<Actor | null>(null)
 const saving = ref(false)
 const formError = ref('')
-const form = reactive({ avatar: '', name_cn: '', name_original: '' })
+const form = reactive({ avatar: '', name_cn: '', name_original: '', overview: '' })
 
 async function load() {
   loading.value = true
@@ -187,6 +191,7 @@ function openEdit(actor: Actor) {
     avatar: actor.avatar,
     name_cn: actor.name_cn,
     name_original: actor.name_original,
+    overview: actor.overview,
   })
   formError.value = ''
   modalOpen.value = true

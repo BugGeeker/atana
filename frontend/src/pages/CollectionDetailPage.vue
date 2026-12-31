@@ -43,6 +43,7 @@
                 :admin="auth.isAdmin"
                 @edit="openEdit"
                 @play="openPlayer"
+                @updated="onUpdated"
               />
             </div>
             <div v-else class="empty-state">
@@ -74,7 +75,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import Icon from '../components/Icon.vue'
 import GkButton from '../components/geek-ui/GkButton.vue'
 import MovieCard from '../components/MovieCard.vue'
@@ -176,6 +177,11 @@ function goBack() {
   else void router.push('/collections')
 }
 
+function onUpdated(movie: Movie) {
+  const index = movies.value.findIndex((item) => item.id === movie.id)
+  if (index >= 0) movies.value[index] = movie
+}
+
 function openEdit(movie: Movie) {
   editingMovie.value = movie
   formOpen.value = true
@@ -214,7 +220,9 @@ watch(
   { immediate: true },
 )
 
+onBeforeRouteLeave(() => ui.setHeaderBackVisible(false))
 onMounted(() => {
+  ui.setHeaderBackVisible(true)
   void loadOptions()
 })
 </script>
@@ -243,6 +251,9 @@ onMounted(() => {
 .hero-inner {
   @include hero-inner;
 }
+.poster {
+  @include poster;
+}
 .hero-info {
   @include hero-info(var(--text-base));
 }
@@ -265,6 +276,15 @@ onMounted(() => {
   gap: 16px;
 }
 @media (width <= 760px) {
+  .hero-inner {
+    flex-direction: column;
+  }
+  .poster {
+    width: 132px;
+  }
+  .detail-body {
+    padding: 16px;
+  }
   .movie-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 10px;
