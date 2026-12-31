@@ -20,6 +20,15 @@
       />
 
       <div class="corner tl">
+        <GkTag v-if="movie.code" class="code" :title="`番号：${movie.code}`">
+          {{ movie.code }}
+        </GkTag>
+        <GkTag v-if="episodeTag" class="code ep" :title="`剧集：${episodeTag}`">
+          {{ episodeTag }}
+        </GkTag>
+      </div>
+
+      <div class="corner tr">
         <button
           class="tool fav"
           :class="{ on: favorite }"
@@ -32,15 +41,6 @@
         >
           <Icon name="heart" :size="15" :filled="favorite" />
         </button>
-        <GkTag v-if="movie.code" class="code" :title="`番号：${movie.code}`">
-          {{ movie.code }}
-        </GkTag>
-        <GkTag v-if="episodeTag" class="code ep" :title="`剧集：${episodeTag}`">
-          {{ episodeTag }}
-        </GkTag>
-      </div>
-
-      <div class="corner tr">
         <button
           class="tool watched"
           :class="{ on: watched }"
@@ -52,6 +52,18 @@
           @click.stop="toggleWatched"
         >
           <Icon name="eye" :size="15" />
+        </button>
+        <button
+          ref="moreBtn"
+          class="tool"
+          type="button"
+          title="更多"
+          aria-label="更多"
+          aria-haspopup="menu"
+          :aria-expanded="moreOpen"
+          @click.stop="toggleMore"
+        >
+          <Icon name="dots" :size="16" />
         </button>
       </div>
 
@@ -70,25 +82,13 @@
         <span v-if="movie.resolution" class="pill quality" :title="`画质：${movie.resolution}`">
           {{ movie.resolution }}
         </span>
+      </div>
+
+      <div class="corner br">
         <span v-if="movie.rating" class="pill score" :title="`评分 ${movie.rating.toFixed(1)}`">
           <Icon name="star" :size="11" filled />
           {{ movie.rating.toFixed(1) }}
         </span>
-      </div>
-
-      <div class="corner br">
-        <button
-          ref="moreBtn"
-          class="tool"
-          type="button"
-          title="更多"
-          aria-label="更多"
-          aria-haspopup="menu"
-          :aria-expanded="moreOpen"
-          @click.stop="toggleMore"
-        >
-          <Icon name="dots" :size="16" />
-        </button>
       </div>
     </div>
 

@@ -49,16 +49,14 @@
         v-for="library in libraries"
         :key="library.id"
         class="nav-item library-item"
-        :class="{ on: route.query.library_id === String(library.id) }"
-        :to="
-          library.media_type === 'tv'
-            ? { path: '/series', query: { library_id: library.id } }
-            : { path: '/movies', query: { library_id: library.id } }
-        "
+        :class="{
+          on: route.path === '/library' && route.query.library_id === String(library.id),
+        }"
+        :to="{ path: '/library', query: { library_id: library.id } }"
         @click="ui.sidebarOpen = false"
       >
         <span class="mark" aria-hidden="true">
-          <Icon :name="library.media_type === 'tv' ? 'monitor' : 'movie'" :size="17" />
+          <Icon :name="library.media_type === 'tv' ? 'tv' : 'movie'" :size="17" />
         </span>
         <span class="label">{{ library.name }}</span>
         <span class="count">{{ libraryCounts.get(library.id) ?? '—' }}</span>
@@ -70,10 +68,8 @@
         v-for="item in summaryItems"
         :key="item.label"
         class="nav-item library-item"
-        :class="{ on: route.query.category === item.label }"
-        :to="
-          { path: `${item.type}` }
-        "
+        :class="{ on: isSummaryActive(item) }"
+        :to="item.to"
         @click="ui.sidebarOpen = false"
       >
         <span class="mark" aria-hidden="true">
@@ -168,11 +164,36 @@ const primaryItems = computed(() => [
 ])
 
 const summaryItems = computed(() => [
-  { label: '全部', type: 'all', icon: 'all', count: summary.value?.all },
-  { label: '电影', type: 'movie', icon: 'movie', count: summary.value?.movies },
-  { label: '电视剧', type: 'tv', icon: 'monitor', count: summary.value?.tv },
-  { label: '其他', type: 'other', icon: 'other', count: summary.value?.other },
+  {
+    label: '全部',
+    to: { path: '/movies', query: { media_type: 'all' } },
+    icon: 'grid',
+    count: summary.value?.all,
+  },
+  {
+    label: '电影',
+    to: { path: '/movies', query: { media_type: 'movie' } },
+    icon: 'movie',
+    count: summary.value?.movies,
+  },
+  { label: '电视剧', to: { path: '/series' }, icon: 'tv', count: summary.value?.tv },
+  {
+    label: '其他',
+    to: { path: '/movies', query: { media_type: 'other' } },
+    icon: 'folder',
+    count: summary.value?.other,
+  },
 ])
+
+function isSummaryActive(item: (typeof summaryItems.value)[number]) {
+  if (item.to.path === '/series') {
+    return (
+      !route.query.library_id && (route.path === '/series' || route.path.startsWith('/series/'))
+    )
+  }
+  if (route.path !== item.to.path) return false
+  return route.query.media_type === item.to.query?.media_type
+}
 const libraryCounts = computed(
   () => new Map((summary.value?.libraries ?? []).map((item) => [item.id, item.count])),
 )
@@ -180,7 +201,7 @@ const libraryCounts = computed(
 const adminItems = computed(() =>
   auth.isAdmin
     ? [
-        { to: '/storages', label: '存储位置', icon: 'drive' },
+        { to: '/storages', label: '存储位置', icon: 'folderBox' },
         { to: '/scrape-sources', label: '刮削源', icon: 'sparkles' },
         { to: '/subtitle-sources', label: '字幕源', icon: 'subtitles' },
         { to: '/translate', label: '翻译服务', icon: 'translate' },

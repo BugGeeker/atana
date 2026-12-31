@@ -88,6 +88,10 @@ import {
   IconWaveform,
   IconCloudDataConnection,
   IconCloud,
+  IconDeviceTv,
+  IconFolderBox,
+  IconLayoutGrid,
+  IconServer,
 } from '@tabler/icons-vue'
 
 const icons = {
@@ -105,11 +109,10 @@ const icons = {
   collection: IconFolders,
   copy: IconCopy,
   dashboard: IconLayoutDashboard,
-  drive: IconFolder,
+  grid: IconLayoutGrid,
   edit: IconEdit,
   eye: IconEye,
   filter: IconFilter,
-  folder: IconFolder,
   globe: IconGlobe,
   hash: IconHash,
   heart: IconHeart,
@@ -120,12 +123,11 @@ const icons = {
   list: IconList,
   logout: IconLogout,
   message: IconMessage,
-  monitor: IconDeviceDesktop,
   playerPlay: IconPlayerPlay,
   plus: IconPlus,
   refresh: IconRefresh,
   search: IconSearch,
-  server: IconDeviceDesktop,
+  server: IconServer,
   settings: IconSettings,
   shield: IconShieldCheck,
   sparkles: IconSparkles,
@@ -169,10 +171,13 @@ const icons = {
   infoSubtitlesOff: IconSubtitlesOff,
   x: IconX,
   movie: IconMovie,
+  tv: IconDeviceTv,
   badgeCc: IconBadgeCc,
   waveform: IconWaveform,
   cloud: IconCloud,
   cloudDataConnection: IconCloudDataConnection,
+  folder: IconFolder,
+  folderBox: IconFolderBox,
 } as const
 
 type IconName = keyof typeof icons

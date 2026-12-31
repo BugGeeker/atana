@@ -45,7 +45,7 @@
               referrerpolicy="no-referrer"
             />
 
-            <div class="corner tl">
+            <div class="corner tr">
               <button
                 class="tool fav"
                 :class="{ on: item.favorite }"
@@ -58,9 +58,6 @@
               >
                 <Icon name="heart" :size="15" :filled="item.favorite" />
               </button>
-            </div>
-
-            <div class="corner tr">
               <button
                 class="tool watched"
                 :class="{ on: item.watched }"
@@ -72,6 +69,17 @@
                 @click.stop="toggleWatched(item)"
               >
                 <Icon name="eye" :size="15" />
+              </button>
+              <button
+                class="tool"
+                type="button"
+                title="更多"
+                aria-label="更多"
+                aria-haspopup="menu"
+                :aria-expanded="moreTarget?.id === item.id"
+                @click.stop="toggleMore(item, $event)"
+              >
+                <Icon name="dots" :size="16" />
               </button>
             </div>
 
@@ -85,25 +93,11 @@
               <Icon name="playerPlayFilled" :size="28" filled />
             </button>
 
-            <div class="corner bl">
+            <div class="corner br">
               <span v-if="item.rating" class="pill score" :title="`评分 ${item.rating.toFixed(1)}`">
                 <Icon name="star" :size="11" filled />
                 {{ item.rating.toFixed(1) }}
               </span>
-            </div>
-
-            <div class="corner br">
-              <button
-                class="tool"
-                type="button"
-                title="更多"
-                aria-label="更多"
-                aria-haspopup="menu"
-                :aria-expanded="moreTarget?.id === item.id"
-                @click.stop="toggleMore(item, $event)"
-              >
-                <Icon name="dots" :size="16" />
-              </button>
             </div>
           </div>
           <div class="body">

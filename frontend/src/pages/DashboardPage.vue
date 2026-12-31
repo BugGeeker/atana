@@ -129,7 +129,7 @@ const cards = computed(() => {
   const totalVideos = value.movies + value.episodes
   return [
     { label: '影片总数', value: value.movies, icon: 'movie', tone: 'accent' },
-    { label: '剧集', value: value.series, icon: 'monitor', tone: 'blue' },
+    { label: '剧集', value: value.series, icon: 'tv', tone: 'blue' },
     { label: '单集文件', value: value.episodes, icon: 'collection', tone: 'purple' },
     {
       label: '已刮削',
@@ -142,7 +142,7 @@ const cards = computed(() => {
     { label: '分类', value: value.categories, icon: 'tag', tone: 'purple' },
     { label: '合集', value: value.collections, icon: 'collection', tone: 'purple' },
     { label: '媒体库', value: value.libraries, icon: 'layers', tone: 'blue' },
-    { label: '存储位置', value: value.storages, icon: 'drive', tone: 'default' },
+    { label: '存储位置', value: value.storages, icon: 'folder', tone: 'default' },
     { label: '字幕', value: value.subtitles, icon: 'subtitles', tone: 'green' },
   ]
 })

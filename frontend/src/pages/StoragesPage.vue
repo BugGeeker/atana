@@ -182,7 +182,7 @@ const fields = computed<FieldDef[]>(() => storageFields[form.type] || [])
 function storageIcon(type: string): string {
   switch (type) {
     case 'local':
-      return 'drive'
+      return 'folder'
     case 'smb':
       return 'server'
     default:

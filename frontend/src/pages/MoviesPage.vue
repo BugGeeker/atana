@@ -211,7 +211,7 @@ const activeChips = computed<FilterChip[]>(() => {
     })
   }
   if (filters.resolution) {
-    chips.push({ key: 'resolution', label: `分辨率：${filters.resolution}`, icon: 'monitor' })
+    chips.push({ key: 'resolution', label: `分辨率：${filters.resolution}`, icon: 'tv' })
   }
   if (filters.video_range) {
     chips.push({ key: 'video_range', label: `动态范围：${filters.video_range}`, icon: 'sparkles' })
@@ -278,6 +278,9 @@ async function load() {
     if (typeof route.query.library_id === 'string' && route.query.library_id) {
       params.library_id = route.query.library_id
     }
+    if (typeof route.query.media_type === 'string' && route.query.media_type) {
+      params.media_type = route.query.media_type
+    }
     if (filters.category_id) params.category_id = filters.category_id
     if (filters.resolution) params.resolution = filters.resolution
     if (filters.video_range) params.video_range = filters.video_range
@@ -302,7 +305,7 @@ async function load() {
 }
 
 watch(
-  () => [route.query.query, route.query.favorite, route.query.library_id],
+  () => [route.query.query, route.query.favorite, route.query.library_id, route.query.media_type],
   () => {
     syncQueryFromRoute()
     page.value = 1
@@ -505,7 +508,6 @@ onBeforeUnmount(() => {
     grid-template-columns: repeat(2, 1fr);
     gap: 10px;
   }
-
 
   .bar-end {
     margin-left: 0;

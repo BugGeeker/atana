@@ -115,8 +115,37 @@ func (s *Server) listSeries(c *app.RequestContext) {
 		like := "%" + keyword + "%"
 		query = query.Where("title LIKE ? OR original_title LIKE ?", like, like)
 	}
-	if strings.EqualFold(strings.TrimSpace(c.Query("favorite")), "yes") {
+	if categoryID := queryUint(c, "category_id"); categoryID > 0 {
+		seriesIDs := s.db.Model(&model.SeriesCategory{}).Select("series_id").Where("category_id = ?", categoryID)
+		query = query.Where("id IN (?)", seriesIDs)
+	}
+	if country := strings.TrimSpace(c.Query("country")); country != "" {
+		query = query.Where("country = ?", country)
+	}
+	if year := strings.TrimSpace(c.Query("year")); year != "" {
+		query = query.Where("first_air_date LIKE ?", year+"%")
+	}
+	for _, filter := range []struct{ key, column string }{
+		{key: "resolution", column: "resolution"},
+		{key: "video_range", column: "video_range"},
+		{key: "audio_spec", column: "audio_spec"},
+	} {
+		if value := strings.TrimSpace(c.Query(filter.key)); value != "" {
+			episodeSeriesIDs := s.db.Model(&model.Movie{}).Select("series_id").Where("series_id <> 0 AND "+filter.column+" = ?", value)
+			query = query.Where("id IN (?)", episodeSeriesIDs)
+		}
+	}
+	switch strings.ToLower(strings.TrimSpace(c.Query("watched"))) {
+	case "yes", "true", "1":
+		query = query.Where("watched = ?", true)
+	case "no", "false", "0":
+		query = query.Where("watched = ?", false)
+	}
+	switch strings.ToLower(strings.TrimSpace(c.Query("favorite"))) {
+	case "yes", "true", "1":
 		query = query.Where("favorite = ?", true)
+	case "no", "false", "0":
+		query = query.Where("favorite = ?", false)
 	}
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
@@ -131,8 +160,25 @@ func (s *Server) listSeries(c *app.RequestContext) {
 	if pageSize < 1 || pageSize > 100 {
 		pageSize = 24
 	}
+	sortField := "created_at"
+	switch strings.ToLower(strings.TrimSpace(c.Query("sort"))) {
+	case "date", "release_date":
+		sortField = "first_air_date"
+	case "score", "rating":
+		sortField = "rating"
+	case "title":
+		sortField = "title"
+	case "updated":
+		sortField = "updated_at"
+	case "added", "":
+		sortField = "created_at"
+	}
+	order := "DESC"
+	if strings.EqualFold(c.Query("order"), "asc") {
+		order = "ASC"
+	}
 	var seriesList []model.Series
-	query.Order("updated_at DESC, id DESC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&seriesList)
+	query.Order(sortField + " " + order + ", id DESC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&seriesList)
 	items := make([]seriesDTO, 0, len(seriesList))
 	type countRow struct {
 		SeriesID     uint

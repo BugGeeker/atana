@@ -155,7 +155,7 @@ const timers = new Map<number, number>()
 function storageIcon(type: string): string {
   switch (type) {
     case 'local':
-      return 'drive'
+      return 'folder'
     case 'smb':
       return 'server'
     default:

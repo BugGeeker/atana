@@ -141,7 +141,7 @@
                     class="link"
                     :to="{ name: 'series-detail', params: { id: detail.series_id } }"
                   >
-                    <Icon name="monitor" :size="12" />
+                    <Icon name="tv" :size="12" />
                     查看剧集
                   </RouterLink>
                 </dd>

@@ -153,11 +153,13 @@ func (s *Server) listMovies(c *app.RequestContext) {
 		}
 		query = query.Where("library_id = ?", libraryID)
 	}
-	// 默认只列出影片，剧集单集在「剧集」页面按剧集聚合展示。
+	// 默认只列出影片；分类导航可请求全部媒体或仅其他类型。
 	switch strings.ToLower(strings.TrimSpace(c.Query("media_type"))) {
 	case "tv", "episode":
 		query = query.Where("media_type = ?", "tv")
 	case "all":
+	case "other":
+		query = query.Where("media_type <> ? AND media_type <> ?", "tv", "movie")
 	default:
 		query = query.Where("media_type <> ?", "tv")
 	}

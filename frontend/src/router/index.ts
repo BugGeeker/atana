@@ -25,6 +25,12 @@ const router = createRouter({
       meta: { title: '收藏' },
     },
     {
+      path: '/library',
+      name: 'library',
+      component: () => import('../pages/LibraryPage.vue'),
+      meta: { title: '媒体库内容' },
+    },
+    {
       path: '/movies',
       name: 'movies',
       component: () => import('../pages/MoviesPage.vue'),
